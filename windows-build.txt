@@ -213,7 +213,7 @@ struct tcp_keepalive
 2.  Type the following:
 
 	cd ~/
-	git clone git://github.com/luke-jr/bfgminer.git
+	git clone https://github.com/luke-jr/bfgminer.git
 	cd bfgminer/
 	./autogen.sh
 	./configure
