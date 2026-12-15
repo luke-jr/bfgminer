@@ -1855,7 +1855,7 @@ const char *set_goal_params(struct mining_goal_info * const goal, char *arg)
 }
 
 static
-const char *set_pool_goal(const char * const arg)
+const char *set_pool_goal(char * const arg)
 {
 	struct pool *pool;
 	
