@@ -1,5 +1,5 @@
 #
-# Copyright 2013-2017 Luke Dashjr
+# Copyright 2013-2026 Luke Dashjr
 #
 # This program is free software; you can redistribute it and/or modify it
 # under the terms of the GNU General Public License as published by the Free
@@ -70,6 +70,10 @@ config PACKAGE_$(PKG_NAME)_bitmain
 	bool "Build with bitmain driver (only for S* series miners)"
 	depends on PACKAGE_$(PKG_NAME)
 	default n
+config PACKAGE_$(PKG_NAME)_blake2b
+	bool "Build with BLAKE2b algorithm support"
+	depends on PACKAGE_$(PKG_NAME)
+	default n
 config PACKAGE_$(PKG_NAME)_keccak
 	bool "Build with Keccak algorithm support"
 	depends on PACKAGE_$(PKG_NAME)
@@ -104,6 +108,12 @@ endif
 
 ifdef CONFIG_PACKAGE_$(PKG_NAME)_bitmain
 CONFIGURE_ARGS += --enable-bitmain
+endif
+
+ifdef CONFIG_PACKAGE_$(PKG_NAME)_blake2b
+CONFIGURE_ARGS += --enable-blake2b
+else
+CONFIGURE_ARGS += --disable-blake2b
 endif
 
 ifdef CONFIG_PACKAGE_$(PKG_NAME)_keccak

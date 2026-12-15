@@ -13,12 +13,14 @@
    https://blake2.net.
 */
 
+#include "config.h"
+
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>
 
-#include "blake2.h"
-#include "blake2-impl.h"
+#include "malgo/blake2.h"
+#include "malgo/blake2-impl.h"
 
 static const uint64_t blake2b_IV[8] =
 {
