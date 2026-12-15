@@ -2526,8 +2526,23 @@ size_t varint_decode(const uint8_t *p, size_t size, uint64_t *n)
 }
 
 /* Caller ensure cb_param is an valid pointer */
-bool check_coinbase(const uint8_t *coinbase, size_t cbsize, const struct coinbase_param *cb_param)
+bool check_coinbase(const uint8_t *coinbase, size_t cbsize, const struct coinbase_param *cb_param, const struct mining_algorithm * const malgo)
 {
+	if (MALGO_IS_BLAKE2B(malgo)) {
+		if (cb_param->scripts || cb_param->total > 0) {
+			applogr(false, LOG_ERR, "Coinbase check: cannot check coinbase-check-addr or coinbase-check-total for BLAKE2b jobs");
+		}
+		if (cbsize != 52) {
+			applogr(false, LOG_ERR, "Coinbase check: invalid length -- %lu", (unsigned long)cbsize);
+		}
+		if (coinbase[0] || coinbase[1] || coinbase[2] || coinbase[3]) {
+			char buf[9];
+			bin2hex(buf, coinbase, 4);
+			applogr(false, LOG_ERR, "Coinbase check: invalid prelude -- %s", buf);
+		}
+		return true;
+	}
+	
 	int i;
 	size_t pos;
 	uint64_t len, total, target, amount, curr_pk_script_len;

@@ -1700,7 +1700,7 @@ extern struct thr_info *get_thread(int thr_id);
 extern struct cgpu_info *get_devices(int id);
 extern int create_new_cgpus(void (*addfunc)(void*), void *arg);
 extern int scan_serial(const char *);
-extern bool check_coinbase(const uint8_t *, size_t, const struct coinbase_param *cb_param);
+extern bool check_coinbase(const uint8_t *, size_t, const struct coinbase_param *cb_param, const struct mining_algorithm *);
 
 enum api_data_type {
 	API_ESCAPE,

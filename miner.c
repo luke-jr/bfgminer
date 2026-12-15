@@ -3306,7 +3306,7 @@ void pool_check_coinbase(struct pool * const pool, const uint8_t * const cbtxn, 
 	if (uri_get_param_bool(pool->rpc_url, "skipcbcheck", false))
 	{}
 	else
-	if (!check_coinbase(cbtxn, cbtxnsz, &pool->cb_param))
+	if (!check_coinbase(cbtxn, cbtxnsz, &pool->cb_param, pool->goal->malgo))
 	{
 		if (pool->enabled == POOL_ENABLED)
 		{
