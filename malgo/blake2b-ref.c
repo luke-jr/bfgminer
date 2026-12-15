@@ -1,17 +1,12 @@
 /*
-   BLAKE2 reference source code package - reference C implementations
-
-   Copyright 2012, Samuel Neves <sneves@dei.uc.pt>.  You may use this under the
-   terms of the CC0, the OpenSSL Licence, or the Apache Public License 2.0, at
-   your option.  The terms of these licenses can be found at:
-
-   - CC0 1.0 Universal : http://creativecommons.org/publicdomain/zero/1.0
-   - OpenSSL license   : https://www.openssl.org/source/license.html
-   - Apache 2.0        : http://www.apache.org/licenses/LICENSE-2.0
-
-   More information about the BLAKE2 hash function can be found at
-   https://blake2.net.
-*/
+ * Copyright 2012-2013 Samuel Neves (released as CC0)
+ * Copyright 2026 Luke Dashjr
+ *
+ * This program is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the Free
+ * Software Foundation; either version 3 of the License, or (at your option)
+ * any later version.  See COPYING for more details.
+ */
 
 #include "config.h"
 
@@ -21,6 +16,7 @@
 
 #include "malgo/blake2.h"
 #include "malgo/blake2-impl.h"
+#include "util.h"
 
 static const uint64_t blake2b_IV[8] =
 {
@@ -89,7 +85,7 @@ int blake2b_init_param( blake2b_state *S, const blake2b_param *P )
 
   /* IV XOR ParamBlock */
   for( i = 0; i < 8; ++i )
-    S->h[i] ^= load64( p + sizeof( S->h[i] ) * i );
+    S->h[i] ^= upk_u64le(p + sizeof( S->h[i] ) * i, 0);
 
   S->outlen = P->digest_length;
   return 0;
@@ -107,9 +103,9 @@ int blake2b_init( blake2b_state *S, size_t outlen )
   P->key_length    = 0;
   P->fanout        = 1;
   P->depth         = 1;
-  store32( &P->leaf_length, 0 );
-  store32( &P->node_offset, 0 );
-  store32( &P->xof_length, 0 );
+  pk_u32le(&P->leaf_length, 0, 0);
+  pk_u32le(&P->node_offset, 0, 0);
+  pk_u32le(&P->xof_length, 0, 0);
   P->node_depth    = 0;
   P->inner_length  = 0;
   memset( P->reserved, 0, sizeof( P->reserved ) );
@@ -131,9 +127,9 @@ int blake2b_init_key( blake2b_state *S, size_t outlen, const void *key, size_t k
   P->key_length    = (uint8_t)keylen;
   P->fanout        = 1;
   P->depth         = 1;
-  store32( &P->leaf_length, 0 );
-  store32( &P->node_offset, 0 );
-  store32( &P->xof_length, 0 );
+  pk_u32le(&P->leaf_length, 0, 0);
+  pk_u32le(&P->node_offset, 0, 0);
+  pk_u32le(&P->xof_length, 0, 0);
   P->node_depth    = 0;
   P->inner_length  = 0;
   memset( P->reserved, 0, sizeof( P->reserved ) );
@@ -183,7 +179,7 @@ static void blake2b_compress( blake2b_state *S, const uint8_t block[BLAKE2B_BLOC
   size_t i;
 
   for( i = 0; i < 16; ++i ) {
-    m[i] = load64( block + i * sizeof( m[i] ) );
+    m[i] = upk_u64le(block + i * sizeof( m[i] ), 0);
   }
 
   for( i = 0; i < 8; ++i ) {
@@ -264,7 +260,7 @@ int blake2b_final( blake2b_state *S, void *out, size_t outlen )
   blake2b_compress( S, S->buf );
 
   for( i = 0; i < 8; ++i ) /* Output full hash to temp buffer */
-    store64( buffer + sizeof( S->h[i] ) * i, S->h[i] );
+    pk_u64le(buffer + sizeof( S->h[i] ) * i, 0, S->h[i]);
 
   memcpy( out, buffer, S->outlen );
   secure_zero_memory(buffer, sizeof(buffer));
