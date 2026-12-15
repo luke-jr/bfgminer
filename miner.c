@@ -4600,10 +4600,15 @@ void update_block_display_line(const int blky, struct mining_goal_info *goal)
 	
 	if (linelen > 55)
 		bfg_waddstr(statuswin, " ");
+	
+	if (MALGO_IS_BLAKE2B(goal->malgo)) {
+		// TODO: BLAKE2b GBT support
+		bfg_waddstr(statuswin, "Unknown");
+	} else {
+
 	if (linelen >= 65)
 		bfg_waddstr(statuswin, "...");
 	
-	{
 		char hexpbh[0x11];
 		if (!(blkinfo->height && blkinfo->height < 1000000))
 		{
