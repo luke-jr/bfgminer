@@ -576,6 +576,7 @@ struct mining_algorithm malgo_scrypt = {
 	
 	.algo = POW_SCRYPT,
 	.ui_skip_hash_bytes = 2,
+	.nonce_pos_in_work = 0x4c,
 	.reasonable_low_nonce_diff = 1./0x10000,
 	
 	.hash_data_f = scrypt_hash_data,

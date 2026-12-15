@@ -7033,15 +7033,16 @@ next_write_sws_del:
 			char *s = sws->s;
 			struct stratum_share *sshare = calloc(sizeof(struct stratum_share), 1);
 			int sshare_id;
-			uint32_t nonce;
 			char nonce2hex[(bytes_len(&work->nonce2) * 2) + 1];
-			char noncehex[9];
+			char noncehex[17];
 			char ntimehex[9];
 			
 			sshare->work = copy_work(work);
+			struct mining_algorithm * const malgo = work_mining_algorithm(work);
 			bin2hex(nonce2hex, bytes_buf(&work->nonce2), bytes_len(&work->nonce2));
-			nonce = *((uint32_t *)(work->data + 76));
-			bin2hex(noncehex, (const unsigned char *)&nonce, 4);
+			unsigned char * const nonce_p = &work->data[malgo->nonce_pos_in_work];
+			const size_t width = MALGO_IS_BLAKE2B(malgo) ? 8 : 4;
+			bin2hex(noncehex, (void*)nonce_p, width);
 			bin2hex(ntimehex, (void *)&work->data[68], 4);
 			
 			mutex_lock(&sshare_lock);
@@ -10668,7 +10669,8 @@ bool test_hash(const void * const phash, const float diff)
 
 enum test_nonce2_result _test_nonce2(struct work *work, uint32_t nonce, bool checktarget)
 {
-	uint32_t *work_nonce = (uint32_t *)(work->data + 64 + 12);
+	struct mining_algorithm * const malgo = work_mining_algorithm(work);
+	uint32_t *work_nonce = (uint32_t *)(&work->data[malgo->nonce_pos_in_work]);
 	*work_nonce = htole32(nonce);
 
 	work_hash(work);
@@ -10717,7 +10719,8 @@ bool submit_noffset_nonce(struct thr_info *thr, struct work *work_in, uint32_t n
 	struct work *work = make_work();
 	_copy_work(work, work_in, noffset);
 	
-	uint32_t *work_nonce = (uint32_t *)(work->data + 64 + 12);
+	struct mining_algorithm * const malgo = work_mining_algorithm(work);
+	uint32_t *work_nonce = (uint32_t *)(&work->data[malgo->nonce_pos_in_work]);
 	struct timeval tv_work_found;
 	enum test_nonce2_result res;
 	bool ret = true;

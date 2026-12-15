@@ -91,6 +91,7 @@ struct mining_algorithm malgo_sha256d = {
 	.algo = POW_SHA256D,
 	.ui_skip_hash_bytes = 4,
 	.worktime_skip_prevblk_u32 = 1,
+	.nonce_pos_in_work = 0x4c,
 	.reasonable_low_nonce_diff = 1.,
 	
 	.hash_data_f = hash_data,

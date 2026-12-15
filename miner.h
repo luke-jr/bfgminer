@@ -296,6 +296,16 @@ enum pow_algorithm {
 	POW_ALGORITHM_COUNT,
 };
 
+#ifdef USE_BLAKE2B
+# ifdef USE_NONBLAKE2B_ALGO
+#  define MALGO_IS_BLAKE2B(malgo)  (malgo->algo == POW_BLAKE2B)
+# else
+#  define MALGO_IS_BLAKE2B(malgo)  (1)
+# endif
+#else
+#  define MALGO_IS_BLAKE2B(malgo)  (0)
+#endif
+
 struct api_data;
 struct thr_info;
 struct work;
@@ -1160,6 +1170,7 @@ struct mining_algorithm {
 	enum pow_algorithm algo;
 	uint8_t ui_skip_hash_bytes;
 	uint8_t worktime_skip_prevblk_u32;
+	uint8_t nonce_pos_in_work;
 	float reasonable_low_nonce_diff;
 	
 	void (*hash_data_f)(void *digest, const void *data);

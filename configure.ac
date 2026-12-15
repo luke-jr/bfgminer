@@ -393,6 +393,9 @@ BFG_ALGO(BLAKE2b,yes)
 BFG_ALGO(Keccak,no)
 BFG_ALGO(SHA256d,no)
 BFG_ALGO(scrypt,no)
+if test "x$USE_KECCAK$USE_SHA256D$USE_SCRYPT" != "xnonono"; then
+	AC_DEFINE([USE_NONBLAKE2B_ALGO], [1], [Defined to 1 if at least one non-BLAKE2b algorithm is wanted])
+fi
 
 lowl_pci=no
 if test "x$ac_cv_header_sys_mman_h" = "xyes"; then

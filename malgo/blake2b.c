@@ -279,13 +279,14 @@ void blake2b_hash_data(void * const digest, const void * const pdata)
 	swab256(digest, digest2);
 }
 
-static struct mining_algorithm malgo_blake2b = {
+struct mining_algorithm malgo_blake2b = {
 	.name = "BLAKE2b",
 	.aliases = "BLAKE2b",
 	
 	.algo = POW_BLAKE2B,
 	.ui_skip_hash_bytes = 4,
 	.worktime_skip_prevblk_u32 = 1,
+	.nonce_pos_in_work = 0x20,
 	.reasonable_low_nonce_diff = 1.,
 	
 	.hash_data_f = blake2b_hash_data,

@@ -778,7 +778,7 @@ bool scanhash_generic(struct thr_info * const thr, struct work * const work, con
 	uint8_t * const hash = work->hash;
 	uint8_t *data = work->data;
 	const uint8_t * const target = work->target;
-	uint32_t * const out_nonce = (uint32_t *)&data[0x4c];
+	uint32_t * const out_nonce = (uint32_t *)&data[malgo->nonce_pos_in_work];
 	bool ret = false;
 	
 	const uint32_t hash7_targ = le32toh(((const uint32_t *)target)[7]);
@@ -808,6 +808,7 @@ bool scanhash_generic(struct thr_info * const thr, struct work * const work, con
 
 static int64_t cpu_scanhash(struct thr_info *thr, struct work *work, int64_t max_nonce)
 {
+	struct mining_algorithm * const malgo = work_mining_algorithm(work);
 	uint32_t first_nonce = work->blk.nonce;
 	uint32_t last_nonce;
 	bool rc;
@@ -819,7 +820,7 @@ CPUSearch:
 	/* scan nonces for a proof-of-work hash */
 	{
 		sha256_func func = scanhash_generic;
-		switch (work_mining_algorithm(work)->algo)
+		switch (malgo->algo)
 		{
 #ifdef USE_SCRYPT
 			case POW_SCRYPT:
@@ -849,7 +850,7 @@ CPUSearch:
 	/* if nonce found, submit work */
 	if (unlikely(rc)) {
 		applog(LOG_DEBUG, "%"PRIpreprv" found something?", thr->cgpu->proc_repr);
-		submit_nonce(thr, work, le32toh(*(uint32_t*)&work->data[76]));
+		submit_nonce(thr, work, le32toh(*(uint32_t*)&work->data[malgo->nonce_pos_in_work]));
 		work->blk.nonce = last_nonce + 1;
 		goto CPUSearch;
 	}
