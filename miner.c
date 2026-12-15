@@ -9736,13 +9736,16 @@ static void *stratum_thread(void *userdata)
 			pool->swork.clean = false;
 			gen_stratum_work(pool, work);
 
+			struct mining_goal_info * const goal = pool->goal;
+			const struct mining_algorithm * const malgo = goal->malgo;
+			if (!MALGO_IS_BLAKE2B(malgo)) {
+
 			/* Try to extract block height from coinbase scriptSig */
 			uint8_t *bin_height = &bytes_buf(&pool->swork.coinbase)[4 /*version*/ + 1 /*txin count*/ + 36 /*prevout*/ + 1 /*scriptSig len*/ + 1 /*push opcode*/];
 			unsigned char cb_height_sz;
 			cb_height_sz = bin_height[-1];
 			if (cb_height_sz == 3) {
 				// FIXME: The block number will overflow this by AD 2173
-				struct mining_goal_info * const goal = pool->goal;
 				const void * const prevblkhash = &work->data[4];
 				uint32_t height = 0;
 				memcpy(&height, bin_height, 3);
@@ -9750,6 +9753,8 @@ static void *stratum_thread(void *userdata)
 				have_block_height(goal, prevblkhash, height);
 			}
 
+			}
+			
 			pool->swork.work_restart_id =
 			++pool->work_restart_id;
 			pool_update_work_restart_time(pool);
