@@ -154,7 +154,9 @@ bool hashes_done(struct thr_info *thr, int64_t hashes, struct timeval *tvp_hashe
 		uint64_t new_max_nonce = *max_nonce;
 		new_max_nonce *= cycle;
 		new_max_nonce *= 1000000;
-		new_max_nonce /= ((uint64_t)thr->tv_hashes_done.tv_sec * 1000000) + thr->tv_hashes_done.tv_usec;
+		if (likely(thr->tv_hashes_done.tv_sec || thr->tv_hashes_done.tv_usec)) {
+			new_max_nonce /= ((uint64_t)thr->tv_hashes_done.tv_sec * 1000000) + thr->tv_hashes_done.tv_usec;
+		}
 		
 		if (new_max_nonce > 0xffffffff)
 			new_max_nonce = 0xffffffff;
