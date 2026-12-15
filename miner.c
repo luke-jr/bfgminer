@@ -96,6 +96,10 @@
 	#include <sys/wait.h>
 #endif
 
+#ifdef USE_BLAKE2B
+#include "malgo/blake2b.h"
+#endif
+
 #ifdef USE_SCRYPT
 #include "malgo/scrypt.h"
 #endif
@@ -5849,7 +5853,7 @@ void *benchmark_intense_work_update_thread(void *userp)
 		sleep(benchmark_update_interval);
 		
 		cg_wlock(&pool->data_lock);
-		for (int i = 36; --i >= 0; )
+		for (int i = 36; --i >= 4; )
 			if (++blkhdr[i])
 				break;
 		cg_wunlock(&pool->data_lock);
@@ -10399,6 +10403,14 @@ void gen_stratum_work3(struct work * const work, struct stratum_work * const swo
 	
 	coinbase = bytes_buf(&swork->coinbase);
 	
+	if (MALGO_IS_BLAKE2B(swork->pool->goal->malgo)) {
+		memcpy(&work->data[0], &swork->header1[4], 0x20);  // prevblock
+		memset(&work->data[0x20], 0, 8);  // nonce
+		*((uint32_t*)&work->data[0x28]) = htole32(swork->ntime + timer_elapsed(&swork->tv_received, NULL));
+		memset(&work->data[0x2c], 0, 4);  // nonce
+		blake2b_nokey(&work->data[0x30], 0x20, coinbase, bytes_len(&swork->coinbase));
+	} else {
+
 	/* Generate merkle root */
 	gen_hash(coinbase, merkle_root, bytes_len(&swork->coinbase));
 	memcpy(merkle_sha, merkle_root, 32);
@@ -10418,6 +10430,8 @@ void gen_stratum_work3(struct work * const work, struct stratum_work * const swo
 	memcpy(&work->data[72], swork->diffbits, 4);
 	memset(&work->data[76], 0, 4);  // nonce
 	memcpy(&work->data[80], workpadding_bin, 48);
+
+	}
 	
 	work->ntime_roll_limits = swork->ntime_roll_limits;
 

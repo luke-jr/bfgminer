@@ -272,10 +272,8 @@ int blake2b_nokey( void *out, size_t outlen, const void *in, size_t inlen )
 static
 void blake2b_hash_data(void * const digest, const void * const pdata)
 {
-	uint32_t data[80 / 4];
-	swap32yes(data, pdata, 20);
 	uint32_t digest2[0x20 / 4];
-	blake2b_nokey(digest2, 0x20, data, 80);
+	blake2b_nokey(digest2, 0x20, pdata, 80);
 	swab256(digest, digest2);
 }
 

@@ -304,6 +304,10 @@ enum pow_algorithm {
 # endif
 #else
 #  define MALGO_IS_BLAKE2B(malgo)  (0)
+#  define blake2b_nokey(...)  do {  \
+	applogfailinfo(LOG_ERR, "blake2b_nokey", "%s", "called in non-BLAKE2b build");  \
+	abort();  \
+} while(0)
 #endif
 
 struct api_data;

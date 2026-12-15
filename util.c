@@ -2637,12 +2637,12 @@ static bool parse_notify(struct pool *pool, json_t *val)
 	prev_hash = __json_array_string(val, 1);
 	coinbase1 = __json_array_string(val, 2);
 	coinbase2 = __json_array_string(val, 3);
-	bbversion = __json_array_string(val, 5);
-	nbit = __json_array_string(val, 6);
+	bbversion = __json_array_string(val, 5) ?: "";
+	nbit = __json_array_string(val, 6) ?: "";
 	ntime = __json_array_string(val, 7);
 	clean = json_is_true(json_array_get(val, 8));
 
-	if (!prev_hash || !coinbase1 || !coinbase2 || !bbversion || !nbit || !ntime)
+	if (!prev_hash || !coinbase1 || !coinbase2 || !ntime)
 		goto out;
 	
 	job_id = json_array_string(val, 0);
@@ -2673,6 +2673,7 @@ static bool parse_notify(struct pool *pool, json_t *val)
 		goal_set_malgo(pool->goal, pool->next_goal_malgo);
 		pool->next_goal_malgo = NULL;
 	}
+	const bool is_blake2b = MALGO_IS_BLAKE2B(pool->goal->malgo);
 	
 	if (pool->next_nonce1)
 	{
@@ -2687,21 +2688,31 @@ static bool parse_notify(struct pool *pool, json_t *val)
 	pool->nonce2off = (n2size < sizeof(pool->nonce2)) ? (sizeof(pool->nonce2) - n2size) : 0;
 #endif
 	
-	hex2bin(&pool->swork.header1[0], bbversion,  4);
 	hex2bin(&pool->swork.header1[4], prev_hash, 32);
 	hex2bin((void*)&pool->swork.ntime, ntime, 4);
+	if (is_blake2b) {
+		pool->swork.ntime = le32toh(pool->swork.ntime);
+	} else {
+		hex2bin(&pool->swork.header1[0], bbversion,  4);
 	pool->swork.ntime = be32toh(pool->swork.ntime);
 	hex2bin(&pool->swork.diffbits[0], nbit, 4);
+
+	}
 	
 	/* Nominally allow a driver to ntime roll 60 seconds */
 	set_simple_ntime_roll_limit(&pool->swork.ntime_roll_limits, pool->swork.ntime, 60, &pool->swork.tv_received);
 	
 	cb1_len = strlen(coinbase1) / 2;
+	if (is_blake2b) ++cb1_len;
 	pool->swork.nonce2_offset = cb1_len + pool->n1_len;
 	cb2_len = strlen(coinbase2) / 2;
 
 	bytes_resize(&pool->swork.coinbase, pool->swork.nonce2_offset + pool->swork.n2size + cb2_len);
 	uint8_t *coinbase = bytes_buf(&pool->swork.coinbase);
+	if (is_blake2b) {
+		coinbase[0] = 0;
+		hex2bin(&coinbase[1], coinbase1, cb1_len - 1);
+	} else
 	hex2bin(coinbase, coinbase1, cb1_len);
 	hex2bin(&coinbase[cb1_len], pool->swork.nonce1, pool->n1_len);
 	// NOTE: gap for nonce2, filled at work generation time
