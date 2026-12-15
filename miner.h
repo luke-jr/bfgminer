@@ -1663,16 +1663,31 @@ extern void work_hash(struct work *);
 
 #define NTIME_DATA_OFFSET  0x44
 
+// CAUTION: The timeoffset endianness is not defined within `work->data`
+static inline
+int timeoffset_pos_in_work(const struct mining_algorithm * const malgo)
+{
+	return MALGO_IS_BLAKE2B(malgo) ? 0x28 : 0x44;
+}
+
 static inline
 uint32_t work_get_timeoffset(const struct work * const work, const struct mining_algorithm * const malgo)
 {
-	return upk_u32be(work->data, 0x44);
+	if (MALGO_IS_BLAKE2B(malgo)) {
+		return upk_u32le(work->data, 0x28);
+	} else {
+		return upk_u32be(work->data, 0x44);
+	}
 }
 
 static inline
 void work_set_timeoffset(struct work * const work, const uint32_t ntime, const struct mining_algorithm * const malgo)
 {
-	pk_u32be(work->data, 0x44, ntime);
+	if (MALGO_IS_BLAKE2B(malgo)) {
+		pk_u32le(work->data, 0x28, ntime);
+	} else {
+		pk_u32be(work->data, 0x44, ntime);
+	}
 }
 
 

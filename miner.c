@@ -7033,15 +7033,16 @@ next_write_sws_del:
 			int sshare_id;
 			char nonce2hex[(bytes_len(&work->nonce2) * 2) + 1];
 			char noncehex[17];
-			char ntimehex[9];
+			char ntimehex[17];
 			
 			sshare->work = copy_work(work);
 			struct mining_algorithm * const malgo = work_mining_algorithm(work);
 			bin2hex(nonce2hex, bytes_buf(&work->nonce2), bytes_len(&work->nonce2));
 			unsigned char * const nonce_p = &work->data[malgo->nonce_pos_in_work];
+			unsigned char * const ntime_p = &work->data[timeoffset_pos_in_work(malgo)];
 			const size_t width = MALGO_IS_BLAKE2B(malgo) ? 8 : 4;
 			bin2hex(noncehex, (void*)nonce_p, width);
-			bin2hex(ntimehex, (void *)&work->data[68], 4);
+			bin2hex(ntimehex, (void*)ntime_p, width);
 			
 			mutex_lock(&sshare_lock);
 			/* Give the stratum share a unique id */
