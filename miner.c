@@ -7519,6 +7519,14 @@ static int block_sort(struct block_info * const blocka, struct block_info * cons
 static
 void set_blockdiff(struct mining_goal_info * const goal, const struct work * const work)
 {
+	if (MALGO_IS_BLAKE2B(goal->malgo)) {
+		// TODO: This is actually knowable with GBT if ABW is disabled
+		goal->current_diff = 0xFFFFFFFFFFFFFFFFULL;
+		strcpy(goal->current_diff_str, "?");
+		strcpy(goal->net_hashrate, "?");
+		return;
+	}
+	
 	unsigned char target[32];
 	double diff;
 	uint64_t diff64;
