@@ -4900,9 +4900,12 @@ static void curses_print_devstatus(struct cgpu_info *cgpu)
 	wclrtoeol(statuswin);
 }
 
+// NOTE: Responsible for refreshing statuswin even in compact mode
 static
 void _refresh_devstatus(const bool already_have_lock) {
-	if ((!opt_compact) && (already_have_lock || curses_active_locked())) {
+	if (already_have_lock || curses_active_locked()) {
+		if (!opt_compact) {
+
 		int i;
 		if (unlikely(!total_devices))
 		{
@@ -4917,6 +4920,8 @@ void _refresh_devstatus(const bool already_have_lock) {
 		}
 		for (i = 0; i < total_devices; i++)
 			curses_print_devstatus(get_devices(i));
+
+		}
 		touchwin(statuswin);
 		wrefresh(statuswin);
 		if (!already_have_lock)
