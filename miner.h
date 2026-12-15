@@ -281,6 +281,9 @@ struct gpu_adl {
 #endif
 
 enum pow_algorithm {
+#ifdef USE_BLAKE2B
+	POW_BLAKE2B,
+#endif
 #ifdef USE_KECCAK
 	POW_KECCAK,
 #endif

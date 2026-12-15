@@ -14,7 +14,10 @@
 #include <string.h>
 #include <stdio.h>
 
+#include <uthash.h>
+
 #include "malgo/blake2b.h"
+#include "miner.h"
 #include "util.h"
 
 static inline
@@ -264,4 +267,37 @@ int blake2b_nokey( void *out, size_t outlen, const void *in, size_t inlen )
   blake2b_update( S, ( const uint8_t * )in, inlen );
   blake2b_final( S, out, outlen );
   return 0;
+}
+
+static
+void blake2b_hash_data(void * const digest, const void * const pdata)
+{
+	uint32_t data[80 / 4];
+	swap32yes(data, pdata, 20);
+	uint32_t digest2[0x20 / 4];
+	blake2b_nokey(digest2, 0x20, data, 80);
+	swab256(digest, digest2);
+}
+
+static struct mining_algorithm malgo_blake2b = {
+	.name = "BLAKE2b",
+	.aliases = "BLAKE2b",
+	
+	.algo = POW_BLAKE2B,
+	.ui_skip_hash_bytes = 4,
+	.worktime_skip_prevblk_u32 = 1,
+	.reasonable_low_nonce_diff = 1.,
+	
+	.hash_data_f = blake2b_hash_data,
+	
+#ifdef USE_OPENCL
+	.opencl_nodefault = true,
+#endif
+};
+
+static
+__attribute__((constructor))
+void init_blake2b(void)
+{
+    LL_APPEND(mining_algorithms, (&malgo_blake2b));
 }
