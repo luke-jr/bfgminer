@@ -301,7 +301,7 @@ sha256_sse2_64_new:
     movdqa    [hash1+7*16], rH
 
     mov       data, hash1
-    mov       init, qword sha256_init_sse2
+    lea       init, [rel sha256_init_sse2]
 
     SHA_256
 
