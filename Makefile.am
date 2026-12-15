@@ -149,7 +149,7 @@ endif
 
 
 if USE_BLAKE2B
-bfgminer_SOURCES += malgo/blake2b-ref.c malgo/blake2-impl.h malgo/blake2.h
+bfgminer_SOURCES += malgo/blake2b.c malgo/blake2b.h
 endif
 
 if USE_KECCAK
