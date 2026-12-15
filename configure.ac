@@ -389,9 +389,9 @@ AM_CONDITIONAL([USE_UDEVRULES_GROUP], [$use_udevrules_group])
 AC_SUBST([UDEVRULES_GROUP], [$udevrules_group])
 
 
-BFG_ALGO(BLAKE2b,no)
+BFG_ALGO(BLAKE2b,yes)
 BFG_ALGO(Keccak,no)
-BFG_ALGO(SHA256d,yes)
+BFG_ALGO(SHA256d,no)
 BFG_ALGO(scrypt,no)
 
 lowl_pci=no
@@ -1533,8 +1533,13 @@ AM_CONDITIONAL([NEED_BITSTREAM_FPGAMINER], [test x$USE_MODMINER$USE_X6500 != xno
 
 dnl Hide unnecessary explanations, only after any fatal errors
 howto_SHA256D=x
+howto_SCRYPT=x
 if test "x$USE_SHA256D" = xno; then
 	howto_BITFURY=x
+	howto_HIDAPI=x
+	if test "x$USE_SCRYPT" = xno; then
+		howto_ICARUS=x
+	fi
 fi
 if test "x$want_libusb" = xno; then
 	howto_LIBUSB=x

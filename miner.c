@@ -1062,6 +1062,7 @@ void blkchain_init_block(struct blockchain_info * const blkchain)
 	blkchain->currentblk = dummy_block;
 }
 
+extern struct mining_algorithm malgo_blake2b;
 extern struct mining_algorithm malgo_sha256d;
 
 struct mining_goal_info *get_mining_goal(const char * const name)
@@ -1086,7 +1087,9 @@ struct mining_goal_info *get_mining_goal(const char * const name)
 			.blkchain = blkchain,
 			.current_diff = 0xFFFFFFFFFFFFFFFFULL,
 		};
-#ifdef USE_SHA256D
+#ifdef USE_BLAKE2B
+		goal_set_malgo(goal, &malgo_blake2b);
+#elif defined(USE_SHA256D)
 		goal_set_malgo(goal, &malgo_sha256d);
 #else
 		// NOTE: Basically random default

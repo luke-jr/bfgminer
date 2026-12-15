@@ -190,9 +190,9 @@ BFGMiner driver configuration options:
 	--disable-ztex          Compile support for ZTEX (default enabled)
 
 BFGMiner algorithm configuration option:
-	--enable-blake2b        Compile support for BLAKE2b (default disabled)
+	--enable-blake2b        Compile support for BLAKE2b (default enabled)
 	--enable-keccak         Compile support for Keccak (default disabled)
-	--disable-sha256d       Compile support for SHA256d (default enabled)
+	--disable-sha256d       Compile support for SHA256d (default disabled)
 	--enable-scrypt         Compile support for scrypt (default disabled)
 
 BFGMiner dependency configuration options:

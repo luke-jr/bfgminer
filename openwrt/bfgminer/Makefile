@@ -64,11 +64,11 @@ config PACKAGE_$(PKG_NAME)_libmicrohttpd
 	default y
 config PACKAGE_$(PKG_NAME)_libusb
 	bool "Build with libusb support (Cointerra, HashBuster Micro, Klondike, X6500 & ZTEX)"
-	depends on PACKAGE_$(PKG_NAME)
+	depends on PACKAGE_$(PKG_NAME)_scrypt || PACKAGE_$(PKG_NAME)_sha256d
 	default y
 config PACKAGE_$(PKG_NAME)_bitmain
 	bool "Build with bitmain driver (only for S* series miners)"
-	depends on PACKAGE_$(PKG_NAME)
+	depends on PACKAGE_$(PKG_NAME)_sha256d
 	default n
 config PACKAGE_$(PKG_NAME)_blake2b
 	bool "Build with BLAKE2b algorithm support"
@@ -82,6 +82,10 @@ config PACKAGE_$(PKG_NAME)_scrypt
 	bool "Build with scrypt algorithm support"
 	depends on PACKAGE_$(PKG_NAME)
 	default y
+config PACKAGE_$(PKG_NAME)_sha256d
+	bool "Build with SHA256d algorithm support"
+	depends on PACKAGE_$(PKG_NAME)
+	default n
 endef
 
 ifndef CONFIG_PACKAGE_$(PKG_NAME)_curses
@@ -122,6 +126,12 @@ endif
 
 ifdef CONFIG_PACKAGE_$(PKG_NAME)_scrypt
 CONFIGURE_ARGS += --enable-scrypt
+endif
+
+ifdef CONFIG_PACKAGE_$(PKG_NAME)_sha256d
+CONFIGURE_ARGS += --enable-sha256d
+else
+CONFIGURE_ARGS += --disable-sha256d
 endif
 
 TARGET_CFLAGS += -std=gnu99
