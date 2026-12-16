@@ -3219,13 +3219,13 @@ void free_work(struct work *work)
 static inline
 const void *longblkid_for_work(const struct work * const work, const struct mining_algorithm * const malgo)
 {
-	return &work->data[4];
+	return &work->data[MALGO_IS_BLAKE2B(malgo) ? 0 : 4];
 }
 
 static inline
 uint32_t block_id_for_longblkid(const void * const prevblkhash, const struct mining_algorithm * const malgo)
 {
-	return ((uint32_t*)prevblkhash)[0];
+	return ((uint32_t*)prevblkhash)[MALGO_IS_BLAKE2B(malgo) ? 7 : 0];
 }
 
 static inline
