@@ -3216,6 +3216,24 @@ void free_work(struct work *work)
 	free(work);
 }
 
+static inline
+const void *longblkid_for_work(const struct work * const work, const struct mining_algorithm * const malgo)
+{
+	return &work->data[4];
+}
+
+static inline
+uint32_t block_id_for_longblkid(const void * const prevblkhash, const struct mining_algorithm * const malgo)
+{
+	return ((uint32_t*)prevblkhash)[0];
+}
+
+static inline
+uint32_t block_id_for_work(const struct work * const work, const struct mining_algorithm * const malgo)
+{
+	return block_id_for_longblkid(longblkid_for_work(work, malgo), malgo);
+}
+
 const char *bfg_workpadding_bin = "\0\0\0\x80\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x80\x02\0\0";
 #define workpadding_bin  bfg_workpadding_bin
 
@@ -3501,6 +3519,9 @@ static bool work_decode(struct pool *pool, struct work *work, json_t *val)
 	
 	timer_set_now(&tv_now);
 	
+	struct mining_goal_info * const goal = pool->goal;
+	struct mining_algorithm * const malgo = goal->malgo;
+	
 	if (work->tr)
 	{
 		blktemplate_t * const tmpl = work->tr->tmpl;
@@ -3512,7 +3533,8 @@ static bool work_decode(struct pool *pool, struct work *work, json_t *val)
 		work->rolltime = blkmk_time_left(tmpl, tv_now.tv_sec);
 #if BLKMAKER_VERSION > 1
 		struct mining_goal_info * const goal = pool->goal;
-		const uint32_t tmpl_block_id = ((uint32_t*)tmpl->prevblk)[0];
+		// FIXME: For BLAKE2b, prevblk must be hashed first for block_id
+		const uint32_t tmpl_block_id = block_id_for_longblkid(tmpl->prevblk, malgo);
 		if ((!tmpl->cbtxn) && coinbase_script_block_id != tmpl_block_id)
 			refresh_bitcoind_address(goal, false);
 		if (goal->generation_script)
@@ -3652,10 +3674,10 @@ static bool work_decode(struct pool *pool, struct work *work, json_t *val)
 		}
 	}
 
-	if ( (tmp_val = json_object_get(res_val, "height")) ) {
-		struct mining_goal_info * const goal = pool->goal;
+	if ( (tmp_val = json_object_get(res_val, "height")) && !MALGO_IS_BLAKE2B(malgo)) {
+		// TODO: BLAKE2b GBT support
 		uint32_t blkheight = json_number_value(tmp_val);
-		const void * const prevblkhash = &work->data[4];
+		const void * const prevblkhash = longblkid_for_work(work, malgo);
 		have_block_height(goal, prevblkhash, blkheight);
 	}
 
@@ -5494,7 +5516,8 @@ static bool submit_upstream_work_completed(struct work *work, bool resubmit, str
 				diffplaces = 6;
 
 			const struct mining_algorithm * const malgo = work_mining_algorithm(work);
-			const uint8_t * const prevblkhash = &work->data[4];
+			const uint8_t * const prevblkhash = longblkid_for_work(work, malgo);
+			// FIXME: What are we actually printing here for BLAKE2b?
 			snprintf(worktime, sizeof(worktime),
 				" <-%08lx.%08lx M:%c D:%1.*f G:%02d:%02d:%02d:%1.3f %s (%1.3f) W:%1.3f (%1.3f) S:%1.3f R:%02d:%02d:%02d",
 				(unsigned long)be32toh(((uint32_t *)prevblkhash)[7 - malgo->worktime_skip_prevblk_u32]),
@@ -6605,7 +6628,8 @@ bool stale_work2(struct work * const work, const bool share, const bool have_poo
 	uint32_t block_id;
 	unsigned getwork_delay;
 
-	block_id = ((uint32_t*)work->data)[1];
+	struct mining_algorithm * const malgo = work_mining_algorithm(work);
+	block_id = block_id_for_work(work, malgo);
 	pool = work->pool;
 	struct mining_goal_info * const goal = pool->goal;
 	struct blockchain_info * const blkchain = goal->blkchain;
@@ -7526,6 +7550,7 @@ void set_blockdiff(struct mining_goal_info * const goal, const struct work * con
 {
 	if (MALGO_IS_BLAKE2B(goal->malgo)) {
 		// TODO: This is actually knowable with GBT if ABW is disabled
+		// CAUTION: If we set current_diff properly, we need to also handle BLAKE2b in share_result
 		goal->current_diff = 0xFFFFFFFFFFFFFFFFULL;
 		strcpy(goal->current_diff_str, "?");
 		strcpy(goal->net_hashrate, "?");
@@ -7555,8 +7580,9 @@ static bool test_work_current(struct work *work)
 	if (work->mandatory)
 		return ret;
 	
-	uint32_t block_id = ((uint32_t*)(work->data))[1];
-	const uint8_t * const prevblkhash = &work->data[4];
+	const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+	const uint8_t * const prevblkhash = longblkid_for_work(work, malgo);
+	const uint32_t block_id = block_id_for_longblkid(prevblkhash, malgo);
 	
 	{
 		/* Hack to work around dud work sneaking into test */
@@ -9746,7 +9772,7 @@ static void *stratum_thread(void *userdata)
 			cb_height_sz = bin_height[-1];
 			if (cb_height_sz == 3) {
 				// FIXME: The block number will overflow this by AD 2173
-				const void * const prevblkhash = &work->data[4];
+				const void * const prevblkhash = longblkid_for_work(work, malgo);
 				uint32_t height = 0;
 				memcpy(&height, bin_height, 3);
 				height = le32toh(height);
