@@ -3297,7 +3297,6 @@ void have_block_height(struct mining_goal_info * const goal, const void * const 
 	cg_wunlock(&ch_lock);
 }
 
-static
 void pool_set_opaque(struct pool *pool, bool opaque)
 {
 	if (pool->swork.opaque == opaque)
@@ -9350,7 +9349,7 @@ bool parse_stratum_response(struct pool *pool, char *s)
 			applog(LOG_DEBUG, "Received %s for pool %u job %s",
 			       is_array ? "transaction list" : "no-transaction-list response",
 			       pool->pool_no, &json_string_value(id_val)[6]);
-			if (!is_array)
+			if ((!is_array) || MALGO_IS_BLAKE2B(pool->goal->malgo))
 			{
 				// No need to wait for a timeout
 				timer_unset(&pool->swork.tv_transparency);

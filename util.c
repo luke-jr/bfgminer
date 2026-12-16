@@ -2471,6 +2471,13 @@ void test_uri_get_param()
 
 void stratum_probe_transparency(struct pool *pool)
 {
+	if (MALGO_IS_BLAKE2B(pool->goal->malgo)) {
+		// BLAKE2b Stratum never supports transparency (and has no way to verify claimed transactions)
+		timer_unset(&pool->swork.tv_transparency);
+		pool_set_opaque(pool, true);
+		return;
+	}
+	
 	// Request transaction data to discourage pools from doing anything shady
 	char s[1024];
 	int sLen;
@@ -2765,7 +2772,7 @@ static bool parse_notify(struct pool *pool, json_t *val)
 	pool->getwork_requested++;
 	total_getworks++;
 
-	if ((merkles && (!pool->swork.transparency_probed || rand() <= RAND_MAX / (opt_skip_checks + 1))) || timer_isset(&pool->swork.tv_transparency))
+	if (is_blake2b || (merkles && (!pool->swork.transparency_probed || rand() <= RAND_MAX / (opt_skip_checks + 1))) || timer_isset(&pool->swork.tv_transparency))
 		if (pool->probed)
 			stratum_probe_transparency(pool);
 
