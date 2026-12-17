@@ -6507,7 +6507,7 @@ static void roll_work(struct work *work)
 
 /* Duplicates any dynamically allocated arrays within the work struct to
  * prevent a copied work struct from freeing ram belonging to another struct */
-static void _copy_work(struct work *work, const struct work *base_work, int noffset)
+static void _copy_work(struct work *work, const struct work *base_work, int64_t noffset)
 {
 	int id = work->id;
 
@@ -6530,7 +6530,7 @@ static void _copy_work(struct work *work, const struct work *base_work, int noff
 		const struct mining_algorithm * const malgo = work_mining_algorithm(work);
 		uint32_t ntime = work_get_timeoffset(work, malgo);
 
-		ntime += noffset;
+		ntime = (uint32_t)(ntime + noffset);
 		work_set_timeoffset(work, ntime, malgo);
 	}
 	
