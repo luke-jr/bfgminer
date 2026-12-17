@@ -3365,7 +3365,7 @@ int work_ntime_range(struct work * const work, const struct timeval * const tvp_
 	const int earliest_elapsed = timer_elapsed(&nrl->tv_ref, tvp_earliest);
 	const int   latest_elapsed = timer_elapsed(&nrl->tv_ref, tvp_latest);
 	// minimum ntime is the latest possible result (add a second to spare) adjusted for minimum offset (or fixed minimum ntime)
-	uint32_t min_ntime = max(nrl->min, ref_ntime + latest_elapsed+1 + nrl->minoff);
+	uint32_t min_ntime = max(nrl->min, (int64_t)ref_ntime + latest_elapsed+1 + nrl->minoff);
 	// maximum ntime is the earliest possible result adjusted for maximum offset (or fixed maximum ntime)
 	uint32_t max_ntime = min(nrl->max, ref_ntime + earliest_elapsed + nrl->maxoff);
 	if (max_ntime < min_ntime)
