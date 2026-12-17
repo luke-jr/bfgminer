@@ -10741,7 +10741,11 @@ enum test_nonce2_result _test_nonce2(struct work *work, uint32_t nonce, bool che
 	struct mining_algorithm * const malgo = work_mining_algorithm(work);
 	uint32_t *work_nonce = (uint32_t *)(&work->data[malgo->nonce_pos_in_work]);
 	*work_nonce = htole32(nonce);
+	return _test_work(work, checktarget);
+}
 
+enum test_nonce2_result _test_work(struct work * const work, const bool checktarget)
+{
 	work_hash(work);
 	
 	if (!test_hash(work->hash, work->nonce_diff))
