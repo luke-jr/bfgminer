@@ -685,6 +685,7 @@ void opencl_calc_intensity_range()
 	struct mining_algorithm *malgo;
 	LL_FOREACH(mining_algorithms, malgo)
 	{
+		if (!malgo->opencl_oclthreads_to_intensity) continue;
 		const int malgo_min_intensity = malgo->opencl_oclthreads_to_intensity(malgo->opencl_min_oclthreads);
 		const int malgo_max_intensity = malgo->opencl_oclthreads_to_intensity(malgo->opencl_max_oclthreads);
 		if (malgo_min_intensity < min_intensity)
@@ -1590,6 +1591,9 @@ get_opencl_api_extra_device_status(struct cgpu_info *gpu)
 	// FIXME: Some way to express intensities malgo-neutral?
 	struct mining_goal_info * const goal = get_mining_goal("default");
 	struct mining_algorithm * const malgo = goal->malgo;
+	if (!malgo->opencl_oclthreads_to_intensity) {
+		return root;
+	}
 	if (data->intensity == intensity_not_set)
 	{
 		oclthreads = data->oclthreads;
