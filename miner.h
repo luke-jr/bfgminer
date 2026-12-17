@@ -1594,6 +1594,7 @@ extern enum test_nonce2_result _test_work(struct work * const work, const bool c
 extern bool submit_nonce(struct thr_info *thr, struct work *work, uint32_t nonce);
 extern bool submit_noffset_nonce(struct thr_info *thr, struct work *work, uint32_t nonce,
 			  int noffset);
+extern bool submit_96bit(struct thr_info *, struct work *, const void *nonce, uint32_t noffset);
 extern void __add_queued(struct cgpu_info *cgpu, struct work *work);
 extern struct work *get_queued(struct cgpu_info *cgpu);
 extern void add_queued(struct cgpu_info *cgpu, struct work *work);

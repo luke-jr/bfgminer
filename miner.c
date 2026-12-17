@@ -10779,21 +10779,28 @@ enum test_nonce2_result _test_work(struct work * const work, const bool checktar
 /* Returns true if nonce for work was a valid share */
 bool submit_nonce(struct thr_info *thr, struct work *work, uint32_t nonce)
 {
-	return submit_noffset_nonce(thr, work, nonce, 0);
+	const uint32_t nonce96[3] = {htole32(nonce)};
+	return submit_96bit(thr, work, &nonce96[0], /*noffset=*/ 0);
+}
+
+bool submit_noffset_nonce(struct thr_info *thr, struct work *work_in, uint32_t nonce,
+			  int noffset)
+{
+	const uint32_t nonce96[3] = {htole32(nonce)};
+	return submit_96bit(thr, work_in, &nonce96[0], noffset);
 }
 
 /* Allows drivers to submit work items where the driver has changed the ntime
  * value by noffset. Must be only used with a work protocol that does not ntime
  * roll itself intrinsically to generate work (eg stratum). We do not touch
  * the original work struct, but the copy of it only. */
-bool submit_noffset_nonce(struct thr_info *thr, struct work *work_in, uint32_t nonce,
-			  int noffset)
+bool submit_96bit(struct thr_info * const thr, struct work * const work_in, const void * const nonce, const uint32_t noffset)
 {
 	struct work *work = make_work();
 	_copy_work(work, work_in, noffset);
 	
 	struct mining_algorithm * const malgo = work_mining_algorithm(work);
-	uint32_t *work_nonce = (uint32_t *)(&work->data[malgo->nonce_pos_in_work]);
+	uint8_t *work_nonce = &work->data[malgo->nonce_pos_in_work];
 	struct timeval tv_work_found;
 	enum test_nonce2_result res;
 	bool ret = true;
@@ -10801,16 +10808,20 @@ bool submit_noffset_nonce(struct thr_info *thr, struct work *work_in, uint32_t n
 	thread_reportout(thr);
 
 	cgtime(&tv_work_found);
-	*work_nonce = htole32(nonce);
+	memcpy(work_nonce, nonce, MALGO_IS_BLAKE2B(malgo) ? 8 : 4);
+	if (MALGO_IS_BLAKE2B(malgo)) {
+		// BLAKE2b Profile 0: Timeoffset is between the first 64 bits and last 32 bits
+		memcpy(&work_nonce[12], &((uint8_t*)nonce)[8], 4);
+	}
 	work->thr_id = thr->id;
 
 	/* Do one last check before attempting to submit the work */
-	/* Side effect: sets work->data and work->hash for us */
-	res = test_nonce2(work, nonce);
+	/* Side effect: sets work->work_difficulty and work->hash for us */
+	res = test_work(work);
 	
 	if (unlikely(res == TNR_BAD))
 		{
-			inc_hw_errors(thr, work, nonce);
+			inc_hw_errors3(thr, work, (void*)nonce, work->nonce_diff);
 			ret = false;
 			goto out;
 		}
