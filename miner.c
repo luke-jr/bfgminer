@@ -10682,8 +10682,21 @@ void inc_hw_errors3(struct thr_info *thr, const struct work *work, const uint32_
 			applog(LOG_DEBUG, "%"PRIpreprv": invalid nonce - HW error",
 			       cgpu->proc_repr);
 		else
-			applog(LOG_DEBUG, "%"PRIpreprv": invalid nonce (%08lx) - HW error",
-			       cgpu->proc_repr, (unsigned long)be32toh(*bad_nonce_p));
+		{
+			char nonce_str[25] = "";
+			if (work) {
+				const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+				if (MALGO_IS_BLAKE2B(malgo)) {
+					bin2hex(nonce_str, &work->data[malgo->nonce_pos_in_work], 8);
+					bin2hex(&nonce_str[0x10], &work->data[malgo->nonce_pos_in_work + 12], 4);
+				}
+			}
+			if (!nonce_str[0]) {
+				bin2hex(nonce_str, (void*)bad_nonce_p, 4);
+			}
+			applog(LOG_DEBUG, "%"PRIpreprv": invalid nonce (%s) - HW error",
+			       cgpu->proc_repr, nonce_str);
+		}
 	}
 	
 	mutex_lock(&stats_lock);
