@@ -306,7 +306,7 @@ const char *icarus_set_timing(struct cgpu_info * const proc, const char * const 
 {
 	struct ICARUS_INFO * const info = proc->device_data;
 	double Hs;
-	char *eq;
+	const char *eq;
 
 	if (strcasecmp(buf, MODE_SHORT_STR) == 0) {
 		// short
