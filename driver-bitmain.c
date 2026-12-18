@@ -118,11 +118,11 @@ bool btm_init(struct cgpu_info *cgpu, const char * devpath)
 		curl_easy_setopt(curl, CURLOPT_OPENSOCKETFUNCTION, bitmain_grab_socket_opensocket_cb);
 		curl_easy_setopt(curl, CURLOPT_OPENSOCKETDATA, info);
 		
-		curl_easy_setopt(curl, CURLOPT_FRESH_CONNECT, 1);
-		curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 5);
-		curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1);
-		curl_easy_setopt(curl, CURLOPT_TCP_NODELAY, 1);
-		curl_easy_setopt(curl, CURLOPT_CONNECT_ONLY, 1);
+		curl_easy_setopt(curl, CURLOPT_FRESH_CONNECT, 1L);
+		curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 5L);
+		curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+		curl_easy_setopt(curl, CURLOPT_TCP_NODELAY, 1L);
+		curl_easy_setopt(curl, CURLOPT_CONNECT_ONLY, 1L);
 		curl_easy_setopt(curl, CURLOPT_URL, &devpath[3]);
 		if (curl_easy_perform(curl)) {
 			curl_easy_cleanup(curl);
