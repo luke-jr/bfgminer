@@ -49,7 +49,7 @@ int minergate_open(const char * const devpath)
 		return -1;
 	const int fd = socket(PF_UNIX, SOCK_STREAM, 0);
 	strcpy(sa.sun_path, devpath);
-	if (connect(fd, &sa, sizeof(sa)))
+	if (connect(fd, (void*)&sa, sizeof(sa)))
 	{
 		close(fd);
 		return -1;
