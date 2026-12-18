@@ -19,8 +19,6 @@
 #include <linux/types.h>
 #include <linux/spi/spidev.h>
 
-#include <zlib.h>
-
 #include "logging.h"
 #include "miner.h"
 #include "knc-transport.h"
