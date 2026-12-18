@@ -1022,7 +1022,15 @@ if test x$need_lowlevel = xyes; then
 fi
 
 if test x$need_linux_i2c_dev = xyes; then
-	AC_CHECK_HEADERS([linux/i2c-dev-user.h])
+	AC_CHECK_HEADERS([i2c/smbus.h linux/i2c-dev-user.h])
+	if test x$ac_cv_header_i2c_smbus_h = xyes; then
+		AC_CHECK_LIB([i2c], [i2c_smbus_read_word_data], [
+			LIBS="-li2c $LIBS"
+		], [
+			AC_MSG_ERROR([libi2c from i2c-tools/libi2c-dev is required for KnCMiner drivers])
+		])
+	else
+
 	AC_CHECK_DECL([i2c_smbus_read_word_data],[true],[
 		AC_MSG_ERROR([linux/i2c-dev.h header from i2c-tools/libi2c-dev (NOT linux headers) is required for KnCMiner drivers])
 	],[
@@ -1036,6 +1044,8 @@ if test x$need_linux_i2c_dev = xyes; then
 		#include <linux/i2c-dev.h>
 		#endif
 	])
+
+	fi
 fi
 
 
