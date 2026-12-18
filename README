@@ -10,7 +10,7 @@ time so donations would be greatly appreciated. Please consider donating to the
 address below.
 
 Luke-Jr <luke-jr+bfgminer@utopios.org>
-1QATWksNFGeUJCWBrN4g6hGM178Lovm7Wh
+bc1q8wz78uzpp2a00kz7q40n8kzcg5xnf07wwa5vt9pd5tmnf55gqtnq0km6ke
 
 DOWNLOADS:
 
@@ -463,7 +463,7 @@ dedicated to this program,
 	https://bitcointalk.org/?topic=168174
 
 If you are mining on a single pool, the pool display shows:
- Pool 0: ...s.m.eligius.st   Diff:16  +Strtm  LU:[03:26:16]  User:1QATWksNFGeUJCWBrN4g6hGM178Lovm7Wh
+ Pool 0: ...s.m.eligius.st   Diff:16  +Strtm  LU:[03:26:16]  User:bc1q8wz78uzpp2a00kz7q40n8kzcg5xnf07wwa5vt9pd5tmnf55gqtnq0km6ke
 
 This tells you which pool you're using, as well as its current share difficulty,
 protocol, and last explicit work update. If BFGMiner has a working block
@@ -590,7 +590,7 @@ rejected; this does not indicate that it has stopped mining.
 Example solo mining usage:
 
 bfgminer -o http://localhost:8332 -u username -p password \
-    --generate-to 1QATWksNFGeUJCWBrN4g6hGM178Lovm7Wh \
+    --generate-to bc1q8wz78uzpp2a00kz7q40n8kzcg5xnf07wwa5vt9pd5tmnf55gqtnq0km6ke \
     --coinbase-sig "rig1: This is Joe's block!"
 
 If you want to solo mine on multiple GBT-compatible Bitcoin blockchains, you can
@@ -601,9 +601,9 @@ goals/pools.
 Example multi-blockchain solo mining usage:
 
 bfgminer -o http://localhost:8332 -u username -p password \
-    --generate-to 1QATWksNFGeUJCWBrN4g6hGM178Lovm7Wh \
+    --generate-to bc1q8wz78uzpp2a00kz7q40n8kzcg5xnf07wwa5vt9pd5tmnf55gqtnq0km6ke \
     -o http://localhost:7221 -u user2 -p password --pool-goal mychain \
-    --generate-to mychain:1QATWksNFGeUJCWBrN4g6hGM178Lovm7Wh \
+    --generate-to mychain:bc1q8wz78uzpp2a00kz7q40n8kzcg5xnf07wwa5vt9pd5tmnf55gqtnq0km6ke \
     --coinbase-sig "rig1: This is Joe's block!"
 
 
@@ -958,4 +958,4 @@ time so donations would be greatly appreciated. Please consider donating to the
 address below.
 
 Luke-Jr <luke-jr+bfgminer@utopios.org>
-1QATWksNFGeUJCWBrN4g6hGM178Lovm7Wh
+bc1q8wz78uzpp2a00kz7q40n8kzcg5xnf07wwa5vt9pd5tmnf55gqtnq0km6ke
