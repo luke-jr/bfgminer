@@ -3109,13 +3109,17 @@ static void minecoin(struct io_data *io_data, __maybe_unused SOCKETTYPE c, __may
 		struct blockchain_info * const blkchain = goal->blkchain;
 		struct block_info * const blkinfo = blkchain->currentblk;
 		root = api_add_time(root, "Current Block Time", &blkinfo->first_seen_time, true);
+		if (!MALGO_IS_BLAKE2B(goal->malgo)) {
 		char fullhash[(sizeof(blkinfo->prevblkhash) * 2) + 1];
 		blkhashstr(fullhash, blkinfo->prevblkhash);
 		root = api_add_string(root, "Current Block Hash", fullhash, true);
+		}
 		cg_runlock(&ch_lock);
 
 		root = api_add_bool(root, "LP", &goal->have_longpoll, false);
+		if (!MALGO_IS_BLAKE2B(goal->malgo)) {
 		root = api_add_diff(root, "Network Difficulty", &goal->current_diff, true);
+		}
 		
 		root = api_add_diff(root, "Difficulty Accepted", &goal->diff_accepted, false);
 		
