@@ -3332,13 +3332,15 @@ void set_simple_ntime_roll_limit(struct ntime_roll_limits * const nrl, const uin
 
 void work_set_simple_ntime_roll_limit(struct work * const work, const int ntime_roll, const struct timeval * const tvp_ref)
 {
-	set_simple_ntime_roll_limit(&work->ntime_roll_limits, upk_u32be(work->data, 0x44), ntime_roll, tvp_ref);
+	const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+	set_simple_ntime_roll_limit(&work->ntime_roll_limits, work_get_timeoffset(work, malgo), ntime_roll, tvp_ref);
 }
 
 int work_ntime_range(struct work * const work, const struct timeval * const tvp_earliest, const struct timeval * const tvp_latest, const int desired_roll)
 {
 	const struct ntime_roll_limits * const nrl = &work->ntime_roll_limits;
-	const uint32_t ref_ntime = work_get_ntime(work);
+	const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+	const uint32_t ref_ntime = work_get_timeoffset(work, malgo);
 	const int earliest_elapsed = timer_elapsed(&nrl->tv_ref, tvp_earliest);
 	const int   latest_elapsed = timer_elapsed(&nrl->tv_ref, tvp_latest);
 	// minimum ntime is the latest possible result (add a second to spare) adjusted for minimum offset (or fixed minimum ntime)
@@ -3357,7 +3359,7 @@ int work_ntime_range(struct work * const work, const struct timeval * const tvp_
 			min_ntime = min(ideal_ntime, max_ntime - desired_roll);
 	}
 	
-	work_set_ntime(work, min_ntime);
+	work_set_timeoffset(work, min_ntime, malgo);
 	return max_ntime - min_ntime;
 }
 
@@ -6454,14 +6456,10 @@ static void roll_work(struct work *work)
 		calc_midstate(work);
 		applog(LOG_DEBUG, "Successfully rolled extranonce to dataid %u", work->dataid);
 	} else {
-
-	uint32_t *work_ntime;
-	uint32_t ntime;
-
-	work_ntime = (uint32_t *)(work->data + 68);
-	ntime = be32toh(*work_ntime);
-	ntime++;
-	*work_ntime = htobe32(ntime);
+		const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+		uint32_t ntime = work_get_timeoffset(work, malgo);
+		++ntime;
+		work_set_timeoffset(work, ntime, malgo);
 		work_set_simple_ntime_roll_limit(work, 0, &work->ntime_roll_limits.tv_ref);
 
 		applog(LOG_DEBUG, "Successfully rolled time header in work");
@@ -6498,11 +6496,11 @@ static void _copy_work(struct work *work, const struct work *base_work, int noff
 	
 	if (noffset)
 	{
-		uint32_t *work_ntime = (uint32_t *)(work->data + 68);
-		uint32_t ntime = be32toh(*work_ntime);
+		const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+		uint32_t ntime = work_get_timeoffset(work, malgo);
 
 		ntime += noffset;
-		*work_ntime = htobe32(ntime);
+		work_set_timeoffset(work, ntime, malgo);
 	}
 	
 	if (work->device_data_dup_func)

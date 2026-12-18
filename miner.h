@@ -1664,13 +1664,13 @@ extern void work_hash(struct work *);
 #define NTIME_DATA_OFFSET  0x44
 
 static inline
-uint32_t work_get_ntime(const struct work * const work)
+uint32_t work_get_timeoffset(const struct work * const work, const struct mining_algorithm * const malgo)
 {
 	return upk_u32be(work->data, 0x44);
 }
 
 static inline
-void work_set_ntime(struct work * const work, const uint32_t ntime)
+void work_set_timeoffset(struct work * const work, const uint32_t ntime, const struct mining_algorithm * const malgo)
 {
 	pk_u32be(work->data, 0x44, ntime);
 }
