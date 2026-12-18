@@ -4502,14 +4502,12 @@ static void clear_stratum_shares(struct pool *pool)
 static void clear_pool_work(struct pool *pool)
 {
 	struct work *work, *tmp;
-	int cleared = 0;
 
 	mutex_lock(stgd_lock);
 	HASH_ITER(hh, staged_work, work, tmp) {
 		if (work->pool == pool) {
 			HASH_DEL(staged_work, work);
 			free_work(work);
-			cleared++;
 		}
 	}
 	mutex_unlock(stgd_lock);
