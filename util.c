@@ -238,8 +238,8 @@ out:
 static int keep_sockalive(SOCKETTYPE fd)
 {
 	const int tcp_one = 1;
-	const int tcp_keepidle = 45;
-	const int tcp_keepintvl = 30;
+	__maybe_unused const int tcp_keepidle = 45;
+	__maybe_unused const int tcp_keepintvl = 30;
 	int ret = 0;
 
 	if (unlikely(setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, (const char *)&tcp_one, sizeof(tcp_one))))
