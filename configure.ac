@@ -837,6 +837,10 @@ BFG_DRIVER(,JingTian,SHA256d,no,[
 BFG_DRIVER(,Metabank,SHA256d Bitfury,no)
 
 BFG_DRIVER(minergate,Spondoolies minergate interface,SHA256d,no,[
+	case $host_os in
+		linux*) ;;
+		*) AC_MSG_ERROR([Spondoolies minergate interface requires Linux]) ;;
+	esac
 	need_lowlevel=yes
 	has_asic=yes
 ])
