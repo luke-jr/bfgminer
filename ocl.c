@@ -755,7 +755,7 @@ bool opencl_should_patch_bfi_int(struct cgpu_info * const cgpu, _clState * const
 	struct opencl_device_data * const data = cgpu->device_data;
 	const char * const name = cgpu->name;
 	const char * const vbuff = clState->platform_ver_str;
-	char *s;
+	const char *s;
 	
 	if (!clState->hasBitAlign)
 		return false;
