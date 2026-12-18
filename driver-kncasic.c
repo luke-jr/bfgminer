@@ -18,8 +18,6 @@
 #include <linux/types.h>
 #include <linux/spi/spidev.h>
 
-#include <zlib.h>
-
 #include "deviceapi.h"
 #include "logging.h"
 #include "miner.h"
