@@ -789,7 +789,7 @@ struct device_drv *bfg_claim_serial(struct device_drv * const api, const bool ve
 {
 	char * const devs = _vcom_unique_id(devpath);
 	if (!devs)
-		return false;
+		return NULL;
 	struct device_drv * const rv = bfg_claim_any(api, (verbose ? devpath : NULL), devs);
 	free(devs);
 	return rv;
