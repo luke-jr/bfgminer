@@ -99,7 +99,7 @@ static bool jtag_rw_bit(struct jtag_port *jp, void *buf, uint8_t mask, bool tms,
 }
 
 static inline
-bool getbit(void *data, uint32_t bitnum)
+bool bfg_jtag_getbit(void *data, uint32_t bitnum)
 {
 	unsigned char *cdata = data;
 	div_t d = div(bitnum, 8);
@@ -108,7 +108,7 @@ bool getbit(void *data, uint32_t bitnum)
 }
 
 static inline
-void setbit(void *data, uint32_t bitnum, bool nv)
+void bfg_jtag_setbit(void *data, uint32_t bitnum, bool nv)
 {
 	unsigned char *cdata = data;
 	div_t d = div(bitnum, 8);
@@ -142,7 +142,7 @@ bool _jtag_llrw(struct jtag_port *jp, void *buf, size_t bitlength, bool do_read,
 
 		--bitlength;
 		for (i = 0; i < bitlength; ++i) {
-			wbuf[0] = jtag_clock_byte(jp, false, getbit(data, i));
+			wbuf[0] = jtag_clock_byte(jp, false, bfg_jtag_getbit(data, i));
 			wbuf[1] = wbuf[0] | jp->tck;
 			if (ft232r_write_all(jp->a->ftdi, wbuf, 2) != 2)
 				return false;
@@ -154,13 +154,13 @@ bool _jtag_llrw(struct jtag_port *jp, void *buf, size_t bitlength, bool do_read,
 				if (ft232r_read_all(jp->a->ftdi, rbuf, rbufsz) != rbufsz)
 					return false;
 				for (ssize_t j = rbufsz - ((bitspending - 1) * 2); j < rbufsz; j += 2)
-					setbit(data, databitoff++, (rbuf[j] & jp->tdo));
+					bfg_jtag_setbit(data, databitoff++, (rbuf[j] & jp->tdo));
 				bitspending = 1;
 				jp->a->bufread = 0;
 			}
 		}
 		// Last bit needs special treatment
-		wbuf[0] = jtag_clock_byte(jp, (stage & 2), getbit(data, i));
+		wbuf[0] = jtag_clock_byte(jp, (stage & 2), bfg_jtag_getbit(data, i));
 		wbuf[2] = wbuf[1] = wbuf[0] | jp->tck;
 		if (ft232r_write_all(jp->a->ftdi, wbuf, sizeof(wbuf)) != sizeof(wbuf))
 			return false;
@@ -169,8 +169,8 @@ bool _jtag_llrw(struct jtag_port *jp, void *buf, size_t bitlength, bool do_read,
 			return false;
 		--rbufsz;
 		for (ssize_t j = rbufsz - (bitspending * 2); j < rbufsz; j += 2)
-			setbit(data, databitoff++, (rbuf[j] & jp->tdo));
-		setbit(data, databitoff++, (rbuf[rbufsz] & jp->tdo));
+			bfg_jtag_setbit(data, databitoff++, (rbuf[j] & jp->tdo));
+		bfg_jtag_setbit(data, databitoff++, (rbuf[rbufsz] & jp->tdo));
 		jp->a->bufread = 0;
 		
 		if (stage & 2) {
