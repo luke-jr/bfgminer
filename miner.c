@@ -869,6 +869,8 @@ void test_cgpu_match()
 	TEST_CGPU_NOMATCH("test&")
 	TEST_CGPU_MATCH("test7 1-2")
 	TEST_CGPU_MATCH("test7@testy@b")
+	devices = NULL;
+	total_devices = 0;
 }
 
 static
