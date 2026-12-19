@@ -24,6 +24,7 @@ win64_machine='x86_64-w64-mingw32'
 win64_CFLAGS=''
 
 IDIR="$PWD"
+GIT_COMMON_DIR=$(cd "$(git rev-parse --git-common-dir)" && pwd)
 OUTDIR="$PWD"
 TMPROOT="$PWD/make-release-tmp"
 TMPDIR="${TMPROOT}/${sw}-tmp"
@@ -37,7 +38,7 @@ git branch -D TMP
 cd "$TMPDIR"
 sed 's/^\[submodule "\(.*\)"\]$/\1/;t;d' .gitmodules |
  while read submodule; do
-	git config submodule.$submodule.url "$IDIR/.git/modules/$submodule"
+	git config submodule.$submodule.url "$GIT_COMMON_DIR/modules/$submodule"
 done
 git submodule update --init
 {
