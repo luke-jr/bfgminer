@@ -36,6 +36,7 @@ typedef HMODULE dlh_t;
 
 struct hid_device_info HID_API_EXPORT *(*dlsym_hid_enumerate)(unsigned short, unsigned short);
 void HID_API_EXPORT (*dlsym_hid_free_enumeration)(struct hid_device_info *);
+int HID_API_EXPORT (*dlsym_hid_exit)(void);
 hid_device * HID_API_EXPORT (*dlsym_hid_open_path)(const char *);
 void HID_API_EXPORT (*dlsym_hid_close)(hid_device *);
 int HID_API_EXPORT (*dlsym_hid_read)(hid_device *, unsigned char *, size_t);
@@ -56,6 +57,7 @@ bool hidapi_try_lib(const char * const dlname)
 {
 	struct hid_device_info *hid_enum;
 	dlh_t dlh;
+	bool hidapi_initialized = false;
 	
 	dlh = dlopen(dlname, RTLD_NOW);
 	if (!dlh)
@@ -66,8 +68,10 @@ bool hidapi_try_lib(const char * const dlname)
 	
 	LOAD_SYM(hid_enumerate);
 	LOAD_SYM(hid_free_enumeration);
+	LOAD_SYM(hid_exit);
 	
 	hid_enum = dlsym_hid_enumerate(0, 0);
+	hidapi_initialized = true;
 	if (!hid_enum)
 	{
 		applog(LOG_DEBUG, "%s: Loaded %s, but no devices enumerated; trying other libraries", __func__, dlname);
@@ -88,6 +92,14 @@ bool hidapi_try_lib(const char * const dlname)
 	return true;
 
 fail:
+	if (hidapi_initialized)
+	{
+		if (hid_enum) {
+			dlsym_hid_free_enumeration(hid_enum);
+			_probe_hid_enum = NULL;
+		}
+		dlsym_hid_exit();
+	}
 	dlclose(dlh);
 	return false;
 }
