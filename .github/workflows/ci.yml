@@ -1,0 +1,342 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Full GCC
+            cc: gcc
+            apt_packages: gcc libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            build_cflags: -Werror -Wno-error=address-of-packed-member -Wno-error=array-compare -Wno-error=format-overflow -Wno-error=format-truncation -Wno-error=maybe-uninitialized -Wno-error=stringop-truncation -Wno-error=tautological-compare
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-system-libbase58 --enable-tool
+          - name: Full LLVM
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            build_cflags: -Werror -Wno-error=constant-conversion -Wno-error=implicit-const-int-float-conversion -Wno-error=tautological-compare -Wno-error=tautological-overlap-compare -Wno-error=unused-but-set-variable
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-system-libbase58 --enable-tool
+          - name: pkgconf
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkgconf libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            build_cflags: -Werror -Wno-error=constant-conversion -Wno-error=implicit-const-int-float-conversion -Wno-error=tautological-compare -Wno-error=tautological-overlap-compare -Wno-error=unused-but-set-variable
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-system-libbase58 --enable-tool
+          - name: MinGW64 ncurses
+            apt_packages: gcc-mingw-w64-x86-64 pkg-config yasm
+            cross_binpkgs: x86_64-w64-mingw32+ncurses
+            build_cflags: -Werror -Wno-error=address-of-packed-member -Wno-error=array-compare -Wno-error=format-overflow -Wno-error=format-truncation -Wno-error=maybe-uninitialized -Wno-error=stringop-truncation -Wno-error=tautological-compare
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-system-libbase58 --host=x86_64-w64-mingw32 --disable-knc --disable-bfsb --disable-jingtian --disable-metabank --disable-minergate --disable-titan --disable-kncasic --disable-minion
+          - name: MinGW64 pdcurses
+            apt_packages: gcc-mingw-w64-x86-64 pkg-config yasm
+            cross_binpkgs: x86_64-w64-mingw32
+            build_cflags: -Werror -Wno-error=address-of-packed-member -Wno-error=array-compare -Wno-error=format-overflow -Wno-error=format-truncation -Wno-error=maybe-uninitialized -Wno-error=stringop-truncation -Wno-error=tautological-compare
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-system-libbase58 --host=x86_64-w64-mingw32 --disable-knc --disable-bfsb --disable-jingtian --disable-metabank --disable-minergate --disable-titan --disable-kncasic --disable-minion
+          - name: Standard
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-keccak --enable-scrypt
+          - name: Std SHA2
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: ''
+          - name: Std Keccak
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-keccak
+          - name: Std scrypt
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-scrypt
+          - name: No hidapi
+            cc: clang
+            apt_packages: clang linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt
+          - name: No VFIO
+            cc: clang
+            apt_packages: clang libhidapi-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-vfio
+          - name: No UIO
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-uio
+          - name: No VFIO/UIO
+            cc: clang
+            apt_packages: clang libhidapi-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-uio --without-vfio
+          - name: Non-wide ncurses
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --with-curses=ncurses6
+          - name: No curses
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-curses
+          - name: No libudev
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-libudev
+          - name: No libusb
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-libusb
+          - name: No libevent
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-libevent
+          - name: No libmicrohttpd
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libi2c-dev yasm libsensors-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-libmicrohttpd
+          - name: No libi2c-dev
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev yasm libsensors-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --disable-knc --disable-titan --disable-kncasic
+          - name: No yasm
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev libsensors-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt
+          - name: No libsensors
+            cc: clang
+            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-sensors
+          - name: No opt deps
+            cc: clang
+            apt_packages: clang pkg-config
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-uio --without-vfio --without-sensors --without-libmicrohttpd --without-libevent --without-libusb --without-curses --without-libudev --disable-knc --disable-titan --disable-kncasic
+          - name: Only ncurses
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-uio --without-vfio --without-sensors --without-libmicrohttpd --without-libevent --without-libusb --without-libudev --disable-knc --disable-titan --disable-kncasic
+          - name: Only CPU
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev yasm
+            configure_args: --disable-other-drivers --enable-cpumining --enable-keccak --enable-scrypt
+          - name: Only OpenCL
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev libsensors-dev
+            configure_args: --disable-other-drivers --enable-opencl --enable-keccak --enable-scrypt
+          - name: OpenCL w/o ADL
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev libsensors-dev
+            configure_args: --disable-other-drivers --enable-opencl --enable-keccak --enable-scrypt --disable-adl
+          - name: OpenCL w/o sensors
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-opencl --enable-keccak --enable-scrypt
+          - name: OpenCL w/o ADL or sensors
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-opencl --enable-keccak --enable-scrypt --disable-adl
+          - name: Only alchemist
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-scrypt --enable-alchemist
+          - name: Only bitforce
+            cc: clang
+            apt_packages: clang linux-libc-dev pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-bitforce
+          - name: Only bitmain
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-bitmain
+          - name: Only icarus
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-icarus
+          - name: Only dualminer
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-icarus --enable-dualminer --enable-scrypt
+          - name: Only zeusminer
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-icarus --enable-zeusminer --enable-scrypt
+          - name: Only gridseed
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-gridseed --enable-scrypt
+          - name: Only avalon
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-avalon
+          - name: Only avalonmm
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-avalonmm
+          - name: Only knc
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev libi2c-dev
+            configure_args: --disable-other-drivers --enable-knc
+          - name: Only kncasic
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev libi2c-dev
+            configure_args: --disable-other-drivers --enable-scrypt --enable-kncasic
+          - name: Only modminer
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-modminer
+          - name: Only cointerra
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev libusb-1.0-0-dev
+            configure_args: --disable-other-drivers --enable-cointerra
+          - name: Only klondike
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev libusb-1.0-0-dev
+            configure_args: --disable-other-drivers --enable-klondike
+          - name: Only titan
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev libi2c-dev
+            configure_args: --disable-other-drivers --enable-scrypt --enable-titan
+          - name: Only x6500
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev libusb-1.0-0-dev
+            configure_args: --disable-other-drivers --enable-x6500
+          - name: Only ztex
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev libusb-1.0-0-dev
+            configure_args: --disable-other-drivers --enable-ztex
+          - name: Only bifury
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-bifury
+          - name: Only bitfury
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-bitfury
+          - name: Only bfsb
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-bitfury --enable-bfsb
+          - name: Only bigpic
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-bitfury --enable-bigpic
+          - name: Only bfx
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev libusb-1.0-0-dev
+            configure_args: --disable-other-drivers --enable-bitfury --enable-bfx
+          - name: Only drillbit
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-bitfury --enable-drillbit
+          - name: Only twinfury
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-bitfury --enable-twinfury
+          - name: Only littlefury
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-bitfury --enable-littlefury
+          - name: Only nanofury
+            cc: clang
+            apt_packages: clang libhidapi-dev pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-bitfury --enable-nanofury
+          - name: Only hashbuster
+            cc: clang
+            apt_packages: clang libhidapi-dev pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-bitfury --enable-hashbuster
+          - name: Only hashbusterusb
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev libusb-1.0-0-dev
+            configure_args: --disable-other-drivers --enable-bitfury --enable-hashbusterusb
+          - name: Only hashfast
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-hashfast
+          - name: Only jingtian
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-jingtian
+          - name: Only metabank
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-bitfury --enable-metabank
+          - name: Only minergate
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-minergate
+          - name: Only minion
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-minion
+          - name: Only rockminer
+            cc: clang
+            apt_packages: clang pkg-config libncurses-dev
+            configure_args: --disable-other-drivers --enable-rockminer
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      GLOBAL_CFLAGS: -O2 -Wall -fcommon
+      GLOBAL_CONFIGURE_ARGS: --prefix=/usr
+      MY_CC: ${{ matrix.cc }}
+      APT_PACKAGES: ${{ matrix.apt_packages }}
+      BUILD_CFLAGS: ${{ matrix.build_cflags }}
+      CONFIGURE_ARGS: ${{ matrix.configure_args }}
+      CROSS_BINPKGS: ${{ matrix.cross_binpkgs }}
+    steps:
+      - name: Install dependencies
+        run: |
+          packages=(git build-essential autoconf automake libtool curl unzip ca-certificates)
+          if [[ -z "$CROSS_BINPKGS" ]]; then
+            packages+=(libcurl4-gnutls-dev libjansson-dev uthash-dev)
+          fi
+          read -r -a matrix_packages <<< "$APT_PACKAGES"
+          packages+=("${matrix_packages[@]}")
+          apt-get update
+          apt-get install -y --no-install-recommends "${packages[@]}"
+
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Checkout submodules
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --global url.https://github.com/.insteadOf git://github.com/
+          git config --global url.https://git.ozlabs.org/.insteadOf git://git.ozlabs.org/
+          git submodule update --init --recursive
+
+      - name: Install cross-compile dependencies
+        if: matrix.cross_binpkgs
+        run: |
+          archive="${CROSS_BINPKGS}.zip"
+          curl --fail --location --retry 5 --output "$archive" "https://github.com/luke-jr/cross-binpkgs/archive/refs/heads/${CROSS_BINPKGS}.zip"
+          unzip "$archive"
+          target="${CROSS_BINPKGS%%+*}"
+          install -d "/usr/$target"
+          for package in "cross-binpkgs-${CROSS_BINPKGS/+/-}"/*/*; do
+            tar -C "/usr/$target" -xjpf "$package"
+          done
+
+      - name: Build
+        run: |
+          if [[ -n "$CROSS_BINPKGS" ]]; then
+            target="${CROSS_BINPKGS%%+*}"
+            MY_CC="${target}-gcc"
+            CC_ARGS="-I/usr/${target}/usr/include"
+            export LDFLAGS="-L/usr/${target}/usr/lib -L/usr/${target}/usr/bin"
+            export PKG_CONFIG_LIBDIR="/usr/${target}/usr/lib/pkgconfig:/usr/${target}/usr/share/pkgconfig"
+            export PKG_CONFIG_SYSROOT_DIR="/usr/${target}"
+          fi
+          export CC="$(command -v "$MY_CC")${CC_ARGS:+ $CC_ARGS}"
+          "$MY_CC" --version
+          ./autogen.sh
+          ./configure $GLOBAL_CONFIGURE_ARGS $CONFIGURE_ARGS
+          make -j32 CFLAGS="$GLOBAL_CFLAGS $BUILD_CFLAGS"
+          if [[ -z "$CROSS_BINPKGS" ]]; then
+            make check VERBOSE=1
+            make install
+          fi
