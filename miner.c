@@ -611,6 +611,8 @@ void test_cgpu_match()
 	TEST_CGPU_MATCH("TST0a")
 	TEST_CGPU_NOMATCH("TST0b")
 	TEST_CGPU_NOMATCH("TST0aa")
+	devices = NULL;
+	total_devices = 0;
 }
 
 static
