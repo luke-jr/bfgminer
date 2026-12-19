@@ -246,7 +246,6 @@ bool scanhash_c(struct thr_info * const thr, struct work * const work,
 	
 	uint32_t *hash32 = (uint32_t *) hash;
 	uint32_t *nonce = (uint32_t *)(data + 76);
-	unsigned long stat_ctr = 0;
 
 	data += 64;
 
@@ -261,8 +260,6 @@ bool scanhash_c(struct thr_info * const thr, struct work * const work,
 		// runhash expects int32 data preprocessed into native endian
 		runhash(hash1, data, midstate);
 		runhash(hash, hash1, sha256_init_state);
-
-		stat_ctr++;
 
 		if (unlikely(hash32[7] == 0))
 		{
