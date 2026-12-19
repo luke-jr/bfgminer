@@ -281,6 +281,9 @@ struct gpu_adl {
 #endif
 
 enum pow_algorithm {
+#ifdef USE_BLAKE2B
+	POW_BLAKE2B,
+#endif
 #ifdef USE_KECCAK
 	POW_KECCAK,
 #endif
@@ -292,6 +295,20 @@ enum pow_algorithm {
 #endif
 	POW_ALGORITHM_COUNT,
 };
+
+#ifdef USE_BLAKE2B
+# ifdef USE_NONBLAKE2B_ALGO
+#  define MALGO_IS_BLAKE2B(malgo)  (malgo->algo == POW_BLAKE2B)
+# else
+#  define MALGO_IS_BLAKE2B(malgo)  (1)
+# endif
+#else
+#  define MALGO_IS_BLAKE2B(malgo)  (0)
+#  define blake2b_nokey(...)  do {  \
+	applogfailinfo(LOG_ERR, "blake2b_nokey", "%s", "called in non-BLAKE2b build");  \
+	abort();  \
+} while(0)
+#endif
 
 struct api_data;
 struct thr_info;
@@ -1157,6 +1174,7 @@ struct mining_algorithm {
 	enum pow_algorithm algo;
 	uint8_t ui_skip_hash_bytes;
 	uint8_t worktime_skip_prevblk_u32;
+	uint8_t nonce_pos_in_work;
 	float reasonable_low_nonce_diff;
 	
 	void (*hash_data_f)(void *digest, const void *data);
@@ -1571,9 +1589,12 @@ enum test_nonce2_result {
 extern enum test_nonce2_result _test_nonce2(struct work *, uint32_t nonce, bool checktarget);
 #define test_nonce(work, nonce, checktarget)  (_test_nonce2(work, nonce, checktarget) == TNR_GOOD)
 #define test_nonce2(work, nonce)  (_test_nonce2(work, nonce, true))
+extern enum test_nonce2_result _test_work(struct work * const work, const bool checktarget);
+#define test_work(work)  (_test_work(work, true))
 extern bool submit_nonce(struct thr_info *thr, struct work *work, uint32_t nonce);
 extern bool submit_noffset_nonce(struct thr_info *thr, struct work *work, uint32_t nonce,
 			  int noffset);
+extern bool submit_96bit(struct thr_info *, struct work *, const void *nonce, uint32_t noffset);
 extern void __add_queued(struct cgpu_info *cgpu, struct work *work);
 extern struct work *get_queued(struct cgpu_info *cgpu);
 extern void add_queued(struct cgpu_info *cgpu, struct work *work);
@@ -1614,6 +1635,7 @@ extern bool _log_curses_only(int prio, const char *datetime, const char *str);
 extern void clear_logwin(void);
 extern void logwin_update(void);
 extern bool pool_tclear(struct pool *pool, bool *var);
+extern void pool_set_opaque(struct pool *, bool opaque);
 extern bool pool_may_redirect_to(struct pool *, const char *uri);
 extern void pool_check_coinbase(struct pool *, const uint8_t *cbtxn, size_t cbtxnsz);
 extern struct thread_q *tq_new(void);
@@ -1649,16 +1671,31 @@ extern void work_hash(struct work *);
 
 #define NTIME_DATA_OFFSET  0x44
 
+// CAUTION: The timeoffset endianness is not defined within `work->data`
 static inline
-uint32_t work_get_ntime(const struct work * const work)
+int timeoffset_pos_in_work(const struct mining_algorithm * const malgo)
 {
-	return upk_u32be(work->data, 0x44);
+	return MALGO_IS_BLAKE2B(malgo) ? 0x28 : 0x44;
 }
 
 static inline
-void work_set_ntime(struct work * const work, const uint32_t ntime)
+uint32_t work_get_timeoffset(const struct work * const work, const struct mining_algorithm * const malgo)
 {
-	pk_u32be(work->data, 0x44, ntime);
+	if (MALGO_IS_BLAKE2B(malgo)) {
+		return upk_u32le(work->data, 0x28);
+	} else {
+		return upk_u32be(work->data, 0x44);
+	}
+}
+
+static inline
+void work_set_timeoffset(struct work * const work, const uint32_t ntime, const struct mining_algorithm * const malgo)
+{
+	if (MALGO_IS_BLAKE2B(malgo)) {
+		pk_u32le(work->data, 0x28, ntime);
+	} else {
+		pk_u32be(work->data, 0x44, ntime);
+	}
 }
 
 
@@ -1667,7 +1704,7 @@ extern struct thr_info *get_thread(int thr_id);
 extern struct cgpu_info *get_devices(int id);
 extern int create_new_cgpus(void (*addfunc)(void*), void *arg);
 extern int scan_serial(const char *);
-extern bool check_coinbase(const uint8_t *, size_t, const struct coinbase_param *cb_param);
+extern bool check_coinbase(const uint8_t *, size_t, const struct coinbase_param *cb_param, const struct mining_algorithm *);
 
 enum api_data_type {
 	API_ESCAPE,

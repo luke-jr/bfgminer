@@ -96,6 +96,10 @@
 	#include <sys/wait.h>
 #endif
 
+#ifdef USE_BLAKE2B
+#include "malgo/blake2b.h"
+#endif
+
 #ifdef USE_SCRYPT
 #include "malgo/scrypt.h"
 #endif
@@ -1064,6 +1068,7 @@ void blkchain_init_block(struct blockchain_info * const blkchain)
 	blkchain->currentblk = dummy_block;
 }
 
+extern struct mining_algorithm malgo_blake2b;
 extern struct mining_algorithm malgo_sha256d;
 
 struct mining_goal_info *get_mining_goal(const char * const name)
@@ -1088,7 +1093,9 @@ struct mining_goal_info *get_mining_goal(const char * const name)
 			.blkchain = blkchain,
 			.current_diff = 0xFFFFFFFFFFFFFFFFULL,
 		};
-#ifdef USE_SHA256D
+#ifdef USE_BLAKE2B
+		goal_set_malgo(goal, &malgo_blake2b);
+#elif defined(USE_SHA256D)
 		goal_set_malgo(goal, &malgo_sha256d);
 #else
 		// NOTE: Basically random default
@@ -3211,6 +3218,24 @@ void free_work(struct work *work)
 	free(work);
 }
 
+static inline
+const void *longblkid_for_work(const struct work * const work, const struct mining_algorithm * const malgo)
+{
+	return &work->data[MALGO_IS_BLAKE2B(malgo) ? 0 : 4];
+}
+
+static inline
+uint32_t block_id_for_longblkid(const void * const prevblkhash, const struct mining_algorithm * const malgo)
+{
+	return ((uint32_t*)prevblkhash)[MALGO_IS_BLAKE2B(malgo) ? 7 : 0];
+}
+
+static inline
+uint32_t block_id_for_work(const struct work * const work, const struct mining_algorithm * const malgo)
+{
+	return block_id_for_longblkid(longblkid_for_work(work, malgo), malgo);
+}
+
 const char *bfg_workpadding_bin = "\0\0\0\x80\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x80\x02\0\0";
 #define workpadding_bin  bfg_workpadding_bin
 
@@ -3274,7 +3299,6 @@ void have_block_height(struct mining_goal_info * const goal, const void * const 
 	cg_wunlock(&ch_lock);
 }
 
-static
 void pool_set_opaque(struct pool *pool, bool opaque)
 {
 	if (pool->swork.opaque == opaque)
@@ -3301,7 +3325,7 @@ void pool_check_coinbase(struct pool * const pool, const uint8_t * const cbtxn, 
 	if (uri_get_param_bool(pool->rpc_url, "skipcbcheck", false))
 	{}
 	else
-	if (!check_coinbase(cbtxn, cbtxnsz, &pool->cb_param))
+	if (!check_coinbase(cbtxn, cbtxnsz, &pool->cb_param, pool->goal->malgo))
 	{
 		if (pool->enabled == POOL_ENABLED)
 		{
@@ -3331,17 +3355,19 @@ void set_simple_ntime_roll_limit(struct ntime_roll_limits * const nrl, const uin
 
 void work_set_simple_ntime_roll_limit(struct work * const work, const int ntime_roll, const struct timeval * const tvp_ref)
 {
-	set_simple_ntime_roll_limit(&work->ntime_roll_limits, upk_u32be(work->data, 0x44), ntime_roll, tvp_ref);
+	const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+	set_simple_ntime_roll_limit(&work->ntime_roll_limits, work_get_timeoffset(work, malgo), ntime_roll, tvp_ref);
 }
 
 int work_ntime_range(struct work * const work, const struct timeval * const tvp_earliest, const struct timeval * const tvp_latest, const int desired_roll)
 {
 	const struct ntime_roll_limits * const nrl = &work->ntime_roll_limits;
-	const uint32_t ref_ntime = work_get_ntime(work);
+	const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+	const uint32_t ref_ntime = work_get_timeoffset(work, malgo);
 	const int earliest_elapsed = timer_elapsed(&nrl->tv_ref, tvp_earliest);
 	const int   latest_elapsed = timer_elapsed(&nrl->tv_ref, tvp_latest);
 	// minimum ntime is the latest possible result (add a second to spare) adjusted for minimum offset (or fixed minimum ntime)
-	uint32_t min_ntime = max(nrl->min, ref_ntime + latest_elapsed+1 + nrl->minoff);
+	uint32_t min_ntime = max(nrl->min, (int64_t)ref_ntime + latest_elapsed+1 + nrl->minoff);
 	// maximum ntime is the earliest possible result adjusted for maximum offset (or fixed maximum ntime)
 	uint32_t max_ntime = min(nrl->max, ref_ntime + earliest_elapsed + nrl->maxoff);
 	if (max_ntime < min_ntime)
@@ -3356,7 +3382,7 @@ int work_ntime_range(struct work * const work, const struct timeval * const tvp_
 			min_ntime = min(ideal_ntime, max_ntime - desired_roll);
 	}
 	
-	work_set_ntime(work, min_ntime);
+	work_set_timeoffset(work, min_ntime, malgo);
 	return max_ntime - min_ntime;
 }
 
@@ -3494,6 +3520,9 @@ static bool work_decode(struct pool *pool, struct work *work, json_t *val)
 	
 	timer_set_now(&tv_now);
 	
+	struct mining_goal_info * const goal = pool->goal;
+	struct mining_algorithm * const malgo = goal->malgo;
+	
 	if (work->tr)
 	{
 		blktemplate_t * const tmpl = work->tr->tmpl;
@@ -3505,7 +3534,8 @@ static bool work_decode(struct pool *pool, struct work *work, json_t *val)
 		work->rolltime = blkmk_time_left(tmpl, tv_now.tv_sec);
 #if BLKMAKER_VERSION > 1
 		struct mining_goal_info * const goal = pool->goal;
-		const uint32_t tmpl_block_id = ((uint32_t*)tmpl->prevblk)[0];
+		// FIXME: For BLAKE2b, prevblk must be hashed first for block_id
+		const uint32_t tmpl_block_id = block_id_for_longblkid(tmpl->prevblk, malgo);
 		if ((!tmpl->cbtxn) && coinbase_script_block_id != tmpl_block_id)
 			refresh_bitcoind_address(goal, false);
 		if (goal->generation_script)
@@ -3645,10 +3675,10 @@ static bool work_decode(struct pool *pool, struct work *work, json_t *val)
 		}
 	}
 
-	if ( (tmp_val = json_object_get(res_val, "height")) ) {
-		struct mining_goal_info * const goal = pool->goal;
+	if ( (tmp_val = json_object_get(res_val, "height")) && !MALGO_IS_BLAKE2B(malgo)) {
+		// TODO: BLAKE2b GBT support
 		uint32_t blkheight = json_number_value(tmp_val);
-		const void * const prevblkhash = &work->data[4];
+		const void * const prevblkhash = longblkid_for_work(work, malgo);
 		have_block_height(goal, prevblkhash, blkheight);
 	}
 
@@ -4593,10 +4623,15 @@ void update_block_display_line(const int blky, struct mining_goal_info *goal)
 	
 	if (linelen > 55)
 		bfg_waddstr(statuswin, " ");
+	
+	if (MALGO_IS_BLAKE2B(goal->malgo)) {
+		// TODO: BLAKE2b GBT support
+		bfg_waddstr(statuswin, "Unknown");
+	} else {
+
 	if (linelen >= 65)
 		bfg_waddstr(statuswin, "...");
 	
-	{
 		char hexpbh[0x11];
 		if (!(blkinfo->height && blkinfo->height < 1000000))
 		{
@@ -5482,7 +5517,8 @@ static bool submit_upstream_work_completed(struct work *work, bool resubmit, str
 				diffplaces = 6;
 
 			const struct mining_algorithm * const malgo = work_mining_algorithm(work);
-			const uint8_t * const prevblkhash = &work->data[4];
+			const uint8_t * const prevblkhash = longblkid_for_work(work, malgo);
+			// FIXME: What are we actually printing here for BLAKE2b?
 			snprintf(worktime, sizeof(worktime),
 				" <-%08lx.%08lx M:%c D:%1.*f G:%02d:%02d:%02d:%1.3f %s (%1.3f) W:%1.3f (%1.3f) S:%1.3f R:%02d:%02d:%02d",
 				(unsigned long)be32toh(((uint32_t *)prevblkhash)[7 - malgo->worktime_skip_prevblk_u32]),
@@ -5846,7 +5882,7 @@ void *benchmark_intense_work_update_thread(void *userp)
 		sleep(benchmark_update_interval);
 		
 		cg_wlock(&pool->data_lock);
-		for (int i = 36; --i >= 0; )
+		for (int i = 36; --i >= 4; )
 			if (++blkhdr[i])
 				break;
 		cg_wunlock(&pool->data_lock);
@@ -6453,14 +6489,10 @@ static void roll_work(struct work *work)
 		calc_midstate(work);
 		applog(LOG_DEBUG, "Successfully rolled extranonce to dataid %u", work->dataid);
 	} else {
-
-	uint32_t *work_ntime;
-	uint32_t ntime;
-
-	work_ntime = (uint32_t *)(work->data + 68);
-	ntime = be32toh(*work_ntime);
-	ntime++;
-	*work_ntime = htobe32(ntime);
+		const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+		uint32_t ntime = work_get_timeoffset(work, malgo);
+		++ntime;
+		work_set_timeoffset(work, ntime, malgo);
 		work_set_simple_ntime_roll_limit(work, 0, &work->ntime_roll_limits.tv_ref);
 
 		applog(LOG_DEBUG, "Successfully rolled time header in work");
@@ -6477,7 +6509,7 @@ static void roll_work(struct work *work)
 
 /* Duplicates any dynamically allocated arrays within the work struct to
  * prevent a copied work struct from freeing ram belonging to another struct */
-static void _copy_work(struct work *work, const struct work *base_work, int noffset)
+static void _copy_work(struct work *work, const struct work *base_work, int64_t noffset)
 {
 	int id = work->id;
 
@@ -6497,11 +6529,11 @@ static void _copy_work(struct work *work, const struct work *base_work, int noff
 	
 	if (noffset)
 	{
-		uint32_t *work_ntime = (uint32_t *)(work->data + 68);
-		uint32_t ntime = be32toh(*work_ntime);
+		const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+		uint32_t ntime = work_get_timeoffset(work, malgo);
 
-		ntime += noffset;
-		*work_ntime = htobe32(ntime);
+		ntime = (uint32_t)(ntime + noffset);
+		work_set_timeoffset(work, ntime, malgo);
 	}
 	
 	if (work->device_data_dup_func)
@@ -6597,7 +6629,8 @@ bool stale_work2(struct work * const work, const bool share, const bool have_poo
 	uint32_t block_id;
 	unsigned getwork_delay;
 
-	block_id = ((uint32_t*)work->data)[1];
+	struct mining_algorithm * const malgo = work_mining_algorithm(work);
+	block_id = block_id_for_work(work, malgo);
 	pool = work->pool;
 	struct mining_goal_info * const goal = pool->goal;
 	struct blockchain_info * const blkchain = goal->blkchain;
@@ -7032,16 +7065,18 @@ next_write_sws_del:
 			char *s = sws->s;
 			struct stratum_share *sshare = calloc(sizeof(struct stratum_share), 1);
 			int sshare_id;
-			uint32_t nonce;
 			char nonce2hex[(bytes_len(&work->nonce2) * 2) + 1];
-			char noncehex[9];
-			char ntimehex[9];
+			char noncehex[17];
+			char ntimehex[17];
 			
 			sshare->work = copy_work(work);
+			struct mining_algorithm * const malgo = work_mining_algorithm(work);
 			bin2hex(nonce2hex, bytes_buf(&work->nonce2), bytes_len(&work->nonce2));
-			nonce = *((uint32_t *)(work->data + 76));
-			bin2hex(noncehex, (const unsigned char *)&nonce, 4);
-			bin2hex(ntimehex, (void *)&work->data[68], 4);
+			unsigned char * const nonce_p = &work->data[malgo->nonce_pos_in_work];
+			unsigned char * const ntime_p = &work->data[timeoffset_pos_in_work(malgo)];
+			const size_t width = MALGO_IS_BLAKE2B(malgo) ? 8 : 4;
+			bin2hex(noncehex, (void*)nonce_p, width);
+			bin2hex(ntimehex, (void*)ntime_p, width);
 			
 			mutex_lock(&sshare_lock);
 			/* Give the stratum share a unique id */
@@ -7514,6 +7549,15 @@ static int block_sort(struct block_info * const blocka, struct block_info * cons
 static
 void set_blockdiff(struct mining_goal_info * const goal, const struct work * const work)
 {
+	if (MALGO_IS_BLAKE2B(goal->malgo)) {
+		// TODO: This is actually knowable with GBT if ABW is disabled
+		// CAUTION: If we set current_diff properly, we need to also handle BLAKE2b in share_result
+		goal->current_diff = 0xFFFFFFFFFFFFFFFFULL;
+		strcpy(goal->current_diff_str, "?");
+		strcpy(goal->net_hashrate, "?");
+		return;
+	}
+	
 	unsigned char target[32];
 	double diff;
 	uint64_t diff64;
@@ -7537,8 +7581,9 @@ static bool test_work_current(struct work *work)
 	if (work->mandatory)
 		return ret;
 	
-	uint32_t block_id = ((uint32_t*)(work->data))[1];
-	const uint8_t * const prevblkhash = &work->data[4];
+	const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+	const uint8_t * const prevblkhash = longblkid_for_work(work, malgo);
+	const uint32_t block_id = block_id_for_longblkid(prevblkhash, malgo);
 	
 	{
 		/* Hack to work around dud work sneaking into test */
@@ -9306,7 +9351,7 @@ bool parse_stratum_response(struct pool *pool, char *s)
 			applog(LOG_DEBUG, "Received %s for pool %u job %s",
 			       is_array ? "transaction list" : "no-transaction-list response",
 			       pool->pool_no, &json_string_value(id_val)[6]);
-			if (!is_array)
+			if ((!is_array) || MALGO_IS_BLAKE2B(pool->goal->malgo))
 			{
 				// No need to wait for a timeout
 				timer_unset(&pool->swork.tv_transparency);
@@ -9716,20 +9761,25 @@ static void *stratum_thread(void *userdata)
 			pool->swork.clean = false;
 			gen_stratum_work(pool, work);
 
+			struct mining_goal_info * const goal = pool->goal;
+			const struct mining_algorithm * const malgo = goal->malgo;
+			if (!MALGO_IS_BLAKE2B(malgo)) {
+
 			/* Try to extract block height from coinbase scriptSig */
 			uint8_t *bin_height = &bytes_buf(&pool->swork.coinbase)[4 /*version*/ + 1 /*txin count*/ + 36 /*prevout*/ + 1 /*scriptSig len*/ + 1 /*push opcode*/];
 			unsigned char cb_height_sz;
 			cb_height_sz = bin_height[-1];
 			if (cb_height_sz == 3) {
 				// FIXME: The block number will overflow this by AD 2173
-				struct mining_goal_info * const goal = pool->goal;
-				const void * const prevblkhash = &work->data[4];
+				const void * const prevblkhash = longblkid_for_work(work, malgo);
 				uint32_t height = 0;
 				memcpy(&height, bin_height, 3);
 				height = le32toh(height);
 				have_block_height(goal, prevblkhash, height);
 			}
 
+			}
+			
 			pool->swork.work_restart_id =
 			++pool->work_restart_id;
 			pool_update_work_restart_time(pool);
@@ -10396,6 +10446,14 @@ void gen_stratum_work3(struct work * const work, struct stratum_work * const swo
 	
 	coinbase = bytes_buf(&swork->coinbase);
 	
+	if (MALGO_IS_BLAKE2B(swork->pool->goal->malgo)) {
+		memcpy(&work->data[0], &swork->header1[4], 0x20);  // prevblock
+		memset(&work->data[0x20], 0, 8);  // nonce
+		*((uint32_t*)&work->data[0x28]) = htole32(swork->ntime + timer_elapsed(&swork->tv_received, NULL));
+		memset(&work->data[0x2c], 0, 4);  // nonce
+		blake2b_nokey(&work->data[0x30], 0x20, coinbase, bytes_len(&swork->coinbase));
+	} else {
+
 	/* Generate merkle root */
 	gen_hash(coinbase, merkle_root, bytes_len(&swork->coinbase));
 	memcpy(merkle_sha, merkle_root, 32);
@@ -10415,6 +10473,8 @@ void gen_stratum_work3(struct work * const work, struct stratum_work * const swo
 	memcpy(&work->data[72], swork->diffbits, 4);
 	memset(&work->data[76], 0, 4);  // nonce
 	memcpy(&work->data[80], workpadding_bin, 48);
+
+	}
 	
 	work->ntime_roll_limits = swork->ntime_roll_limits;
 
@@ -10622,8 +10682,21 @@ void inc_hw_errors3(struct thr_info *thr, const struct work *work, const uint32_
 			applog(LOG_DEBUG, "%"PRIpreprv": invalid nonce - HW error",
 			       cgpu->proc_repr);
 		else
-			applog(LOG_DEBUG, "%"PRIpreprv": invalid nonce (%08lx) - HW error",
-			       cgpu->proc_repr, (unsigned long)be32toh(*bad_nonce_p));
+		{
+			char nonce_str[25] = "";
+			if (work) {
+				const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+				if (MALGO_IS_BLAKE2B(malgo)) {
+					bin2hex(nonce_str, &work->data[malgo->nonce_pos_in_work], 8);
+					bin2hex(&nonce_str[0x10], &work->data[malgo->nonce_pos_in_work + 12], 4);
+				}
+			}
+			if (!nonce_str[0]) {
+				bin2hex(nonce_str, (void*)bad_nonce_p, 4);
+			}
+			applog(LOG_DEBUG, "%"PRIpreprv": invalid nonce (%s) - HW error",
+			       cgpu->proc_repr, nonce_str);
+		}
 	}
 	
 	mutex_lock(&stats_lock);
@@ -10665,9 +10738,14 @@ bool test_hash(const void * const phash, const float diff)
 
 enum test_nonce2_result _test_nonce2(struct work *work, uint32_t nonce, bool checktarget)
 {
-	uint32_t *work_nonce = (uint32_t *)(work->data + 64 + 12);
+	struct mining_algorithm * const malgo = work_mining_algorithm(work);
+	uint32_t *work_nonce = (uint32_t *)(&work->data[malgo->nonce_pos_in_work]);
 	*work_nonce = htole32(nonce);
+	return _test_work(work, checktarget);
+}
 
+enum test_nonce2_result _test_work(struct work * const work, const bool checktarget)
+{
 	work_hash(work);
 	
 	if (!test_hash(work->hash, work->nonce_diff))
@@ -10701,20 +10779,28 @@ enum test_nonce2_result _test_nonce2(struct work *work, uint32_t nonce, bool che
 /* Returns true if nonce for work was a valid share */
 bool submit_nonce(struct thr_info *thr, struct work *work, uint32_t nonce)
 {
-	return submit_noffset_nonce(thr, work, nonce, 0);
+	const uint32_t nonce96[3] = {htole32(nonce)};
+	return submit_96bit(thr, work, &nonce96[0], /*noffset=*/ 0);
+}
+
+bool submit_noffset_nonce(struct thr_info *thr, struct work *work_in, uint32_t nonce,
+			  int noffset)
+{
+	const uint32_t nonce96[3] = {htole32(nonce)};
+	return submit_96bit(thr, work_in, &nonce96[0], noffset);
 }
 
 /* Allows drivers to submit work items where the driver has changed the ntime
  * value by noffset. Must be only used with a work protocol that does not ntime
  * roll itself intrinsically to generate work (eg stratum). We do not touch
  * the original work struct, but the copy of it only. */
-bool submit_noffset_nonce(struct thr_info *thr, struct work *work_in, uint32_t nonce,
-			  int noffset)
+bool submit_96bit(struct thr_info * const thr, struct work * const work_in, const void * const nonce, const uint32_t noffset)
 {
 	struct work *work = make_work();
 	_copy_work(work, work_in, noffset);
 	
-	uint32_t *work_nonce = (uint32_t *)(work->data + 64 + 12);
+	struct mining_algorithm * const malgo = work_mining_algorithm(work);
+	uint8_t *work_nonce = &work->data[malgo->nonce_pos_in_work];
 	struct timeval tv_work_found;
 	enum test_nonce2_result res;
 	bool ret = true;
@@ -10722,16 +10808,20 @@ bool submit_noffset_nonce(struct thr_info *thr, struct work *work_in, uint32_t n
 	thread_reportout(thr);
 
 	cgtime(&tv_work_found);
-	*work_nonce = htole32(nonce);
+	memcpy(work_nonce, nonce, MALGO_IS_BLAKE2B(malgo) ? 8 : 4);
+	if (MALGO_IS_BLAKE2B(malgo)) {
+		// BLAKE2b Profile 0: Timeoffset is between the first 64 bits and last 32 bits
+		memcpy(&work_nonce[12], &((uint8_t*)nonce)[8], 4);
+	}
 	work->thr_id = thr->id;
 
 	/* Do one last check before attempting to submit the work */
-	/* Side effect: sets work->data and work->hash for us */
-	res = test_nonce2(work, nonce);
+	/* Side effect: sets work->work_difficulty and work->hash for us */
+	res = test_work(work);
 	
 	if (unlikely(res == TNR_BAD))
 		{
-			inc_hw_errors(thr, work, nonce);
+			inc_hw_errors3(thr, work, (void*)nonce, work->nonce_diff);
 			ret = false;
 			goto out;
 		}

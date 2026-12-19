@@ -1,5 +1,5 @@
 #
-# Copyright 2013-2017 Luke Dashjr
+# Copyright 2013-2026 Luke Dashjr
 #
 # This program is free software; you can redistribute it and/or modify it
 # under the terms of the GNU General Public License as published by the Free
@@ -64,10 +64,14 @@ config PACKAGE_$(PKG_NAME)_libmicrohttpd
 	default y
 config PACKAGE_$(PKG_NAME)_libusb
 	bool "Build with libusb support (Cointerra, HashBuster Micro, Klondike, X6500 & ZTEX)"
-	depends on PACKAGE_$(PKG_NAME)
+	depends on PACKAGE_$(PKG_NAME)_scrypt || PACKAGE_$(PKG_NAME)_sha256d
 	default y
 config PACKAGE_$(PKG_NAME)_bitmain
 	bool "Build with bitmain driver (only for S* series miners)"
+	depends on PACKAGE_$(PKG_NAME)_sha256d
+	default n
+config PACKAGE_$(PKG_NAME)_blake2b
+	bool "Build with BLAKE2b algorithm support"
 	depends on PACKAGE_$(PKG_NAME)
 	default n
 config PACKAGE_$(PKG_NAME)_keccak
@@ -78,6 +82,10 @@ config PACKAGE_$(PKG_NAME)_scrypt
 	bool "Build with scrypt algorithm support"
 	depends on PACKAGE_$(PKG_NAME)
 	default y
+config PACKAGE_$(PKG_NAME)_sha256d
+	bool "Build with SHA256d algorithm support"
+	depends on PACKAGE_$(PKG_NAME)
+	default n
 endef
 
 ifndef CONFIG_PACKAGE_$(PKG_NAME)_curses
@@ -106,12 +114,24 @@ ifdef CONFIG_PACKAGE_$(PKG_NAME)_bitmain
 CONFIGURE_ARGS += --enable-bitmain
 endif
 
+ifdef CONFIG_PACKAGE_$(PKG_NAME)_blake2b
+CONFIGURE_ARGS += --enable-blake2b
+else
+CONFIGURE_ARGS += --disable-blake2b
+endif
+
 ifdef CONFIG_PACKAGE_$(PKG_NAME)_keccak
 CONFIGURE_ARGS += --enable-keccak
 endif
 
 ifdef CONFIG_PACKAGE_$(PKG_NAME)_scrypt
 CONFIGURE_ARGS += --enable-scrypt
+endif
+
+ifdef CONFIG_PACKAGE_$(PKG_NAME)_sha256d
+CONFIGURE_ARGS += --enable-sha256d
+else
+CONFIGURE_ARGS += --disable-sha256d
 endif
 
 TARGET_CFLAGS += -std=gnu99

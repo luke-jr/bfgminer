@@ -148,6 +148,10 @@ endif
 endif
 
 
+if USE_BLAKE2B
+bfgminer_SOURCES += malgo/blake2b.c malgo/blake2b.h
+endif
+
 if USE_KECCAK
 bfgminer_SOURCES += malgo/keccak.c
 

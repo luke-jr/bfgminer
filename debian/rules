@@ -8,7 +8,7 @@ export DH_VERBOSE=1
 
 override_dh_auto_configure:
 	NOSUBMODULES=1 ./autogen.sh
-	dh_auto_configure -- --enable-other-drivers --enable-keccak --enable-scrypt --with-system-libblkmaker --disable-knc
+	dh_auto_configure -- --enable-other-drivers --enable-blake2b --enable-keccak --enable-scrypt --enable-sha256d --with-system-libblkmaker --disable-knc
 
 override_dh_auto_install:
 	$(MAKE) DESTDIR=$(CURDIR)/debian/bfgminer install

@@ -133,6 +133,10 @@ fail:
 		return false;
 	}
 	
+	if (MALGO_IS_BLAKE2B(pool->goal->malgo)) {
+		goto fail;
+	}
+	
 	timer_set_now(&tv_now);
 	
 	{

@@ -389,9 +389,13 @@ AM_CONDITIONAL([USE_UDEVRULES_GROUP], [$use_udevrules_group])
 AC_SUBST([UDEVRULES_GROUP], [$udevrules_group])
 
 
+BFG_ALGO(BLAKE2b,yes)
 BFG_ALGO(Keccak,no)
-BFG_ALGO(SHA256d,yes)
+BFG_ALGO(SHA256d,no)
 BFG_ALGO(scrypt,no)
+if test "x$USE_KECCAK$USE_SHA256D$USE_SCRYPT" != "xnonono"; then
+	AC_DEFINE([USE_NONBLAKE2B_ALGO], [1], [Defined to 1 if at least one non-BLAKE2b algorithm is wanted])
+fi
 
 lowl_pci=no
 if test "x$ac_cv_header_sys_mman_h" = "xyes"; then
@@ -1536,8 +1540,13 @@ AM_CONDITIONAL([NEED_BITSTREAM_FPGAMINER], [test x$USE_MODMINER$USE_X6500 != xno
 
 dnl Hide unnecessary explanations, only after any fatal errors
 howto_SHA256D=x
+howto_SCRYPT=x
 if test "x$USE_SHA256D" = xno; then
 	howto_BITFURY=x
+	howto_HIDAPI=x
+	if test "x$USE_SCRYPT" = xno; then
+		howto_ICARUS=x
+	fi
 fi
 if test "x$want_libusb" = xno; then
 	howto_LIBUSB=x

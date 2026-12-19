@@ -2471,6 +2471,13 @@ void test_uri_get_param()
 
 void stratum_probe_transparency(struct pool *pool)
 {
+	if (MALGO_IS_BLAKE2B(pool->goal->malgo)) {
+		// BLAKE2b Stratum never supports transparency (and has no way to verify claimed transactions)
+		timer_unset(&pool->swork.tv_transparency);
+		pool_set_opaque(pool, true);
+		return;
+	}
+	
 	// Request transaction data to discourage pools from doing anything shady
 	char s[1024];
 	int sLen;
@@ -2526,8 +2533,23 @@ size_t varint_decode(const uint8_t *p, size_t size, uint64_t *n)
 }
 
 /* Caller ensure cb_param is an valid pointer */
-bool check_coinbase(const uint8_t *coinbase, size_t cbsize, const struct coinbase_param *cb_param)
+bool check_coinbase(const uint8_t *coinbase, size_t cbsize, const struct coinbase_param *cb_param, const struct mining_algorithm * const malgo)
 {
+	if (MALGO_IS_BLAKE2B(malgo)) {
+		if (cb_param->scripts || cb_param->total > 0) {
+			applogr(false, LOG_ERR, "Coinbase check: cannot check coinbase-check-addr or coinbase-check-total for BLAKE2b jobs");
+		}
+		if (cbsize != 52) {
+			applogr(false, LOG_ERR, "Coinbase check: invalid length -- %lu", (unsigned long)cbsize);
+		}
+		if (coinbase[0] || coinbase[1] || coinbase[2] || coinbase[3]) {
+			char buf[9];
+			bin2hex(buf, coinbase, 4);
+			applogr(false, LOG_ERR, "Coinbase check: invalid prelude -- %s", buf);
+		}
+		return true;
+	}
+	
 	int i;
 	size_t pos;
 	uint64_t len, total, target, amount, curr_pk_script_len;
@@ -2637,12 +2659,12 @@ static bool parse_notify(struct pool *pool, json_t *val)
 	prev_hash = __json_array_string(val, 1);
 	coinbase1 = __json_array_string(val, 2);
 	coinbase2 = __json_array_string(val, 3);
-	bbversion = __json_array_string(val, 5);
-	nbit = __json_array_string(val, 6);
+	bbversion = __json_array_string(val, 5) ?: "";
+	nbit = __json_array_string(val, 6) ?: "";
 	ntime = __json_array_string(val, 7);
 	clean = json_is_true(json_array_get(val, 8));
 
-	if (!prev_hash || !coinbase1 || !coinbase2 || !bbversion || !nbit || !ntime)
+	if (!prev_hash || !coinbase1 || !coinbase2 || !ntime)
 		goto out;
 	
 	job_id = json_array_string(val, 0);
@@ -2673,6 +2695,7 @@ static bool parse_notify(struct pool *pool, json_t *val)
 		goal_set_malgo(pool->goal, pool->next_goal_malgo);
 		pool->next_goal_malgo = NULL;
 	}
+	const bool is_blake2b = MALGO_IS_BLAKE2B(pool->goal->malgo);
 	
 	if (pool->next_nonce1)
 	{
@@ -2687,21 +2710,31 @@ static bool parse_notify(struct pool *pool, json_t *val)
 	pool->nonce2off = (n2size < sizeof(pool->nonce2)) ? (sizeof(pool->nonce2) - n2size) : 0;
 #endif
 	
-	hex2bin(&pool->swork.header1[0], bbversion,  4);
 	hex2bin(&pool->swork.header1[4], prev_hash, 32);
 	hex2bin((void*)&pool->swork.ntime, ntime, 4);
+	if (is_blake2b) {
+		pool->swork.ntime = le32toh(pool->swork.ntime);
+	} else {
+		hex2bin(&pool->swork.header1[0], bbversion,  4);
 	pool->swork.ntime = be32toh(pool->swork.ntime);
 	hex2bin(&pool->swork.diffbits[0], nbit, 4);
+
+	}
 	
 	/* Nominally allow a driver to ntime roll 60 seconds */
 	set_simple_ntime_roll_limit(&pool->swork.ntime_roll_limits, pool->swork.ntime, 60, &pool->swork.tv_received);
 	
 	cb1_len = strlen(coinbase1) / 2;
+	if (is_blake2b) ++cb1_len;
 	pool->swork.nonce2_offset = cb1_len + pool->n1_len;
 	cb2_len = strlen(coinbase2) / 2;
 
 	bytes_resize(&pool->swork.coinbase, pool->swork.nonce2_offset + pool->swork.n2size + cb2_len);
 	uint8_t *coinbase = bytes_buf(&pool->swork.coinbase);
+	if (is_blake2b) {
+		coinbase[0] = 0;
+		hex2bin(&coinbase[1], coinbase1, cb1_len - 1);
+	} else
 	hex2bin(coinbase, coinbase1, cb1_len);
 	hex2bin(&coinbase[cb1_len], pool->swork.nonce1, pool->n1_len);
 	// NOTE: gap for nonce2, filled at work generation time
@@ -2739,7 +2772,7 @@ static bool parse_notify(struct pool *pool, json_t *val)
 	pool->getwork_requested++;
 	total_getworks++;
 
-	if ((merkles && (!pool->swork.transparency_probed || rand() <= RAND_MAX / (opt_skip_checks + 1))) || timer_isset(&pool->swork.tv_transparency))
+	if (is_blake2b || (merkles && (!pool->swork.transparency_probed || rand() <= RAND_MAX / (opt_skip_checks + 1))) || timer_isset(&pool->swork.tv_transparency))
 		if (pool->probed)
 			stratum_probe_transparency(pool);
 

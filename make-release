@@ -97,8 +97,10 @@ for build in "${builds[@]}"; do
 		--enable-icarus \
 		--enable-modminer \
 		--enable-ztex \
+		--enable-blake2b \
 		--enable-keccak \
 		--enable-scrypt \
+		--enable-sha256d \
 		--without-system-libbase58 \
 		--host="$machine"
 	make $MAKEOPTS

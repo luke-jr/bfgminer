@@ -186,6 +186,16 @@ int handle_getwork(struct MHD_Connection *conn, bytes_t *upbuf)
 		
 		work = get_work(thr);
 		const struct mining_algorithm * const malgo = work_mining_algorithm(work);
+		
+		if (MALGO_IS_BLAKE2B(malgo)) {
+			free_work(work);
+			resp = getwork_gen_error(-10, "Incompatible work (BLAKE2b)", idstr, idstr_sz, conn);
+			MHD_add_response_header(resp, "X-Mining-Identifier", cgpu->proc_repr);
+			ret = MHD_queue_response(conn, 500, resp);
+			MHD_destroy_response(resp);
+			goto out;
+		}
+		
 		work->nonce_diff = client->desired_share_pdiff ?: malgo->reasonable_low_nonce_diff;
 		if (work->nonce_diff > work->work_difficulty)
 			work->nonce_diff = work->work_difficulty;
