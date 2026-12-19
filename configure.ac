@@ -808,7 +808,15 @@ BFG_DRIVER(,Bitfury,SHA256d,auto,[
 	need_lowl_spi=yes
 ])
 
-BFG_DRIVER(,BFSB,SHA256d Bitfury,no)
+BFG_DRIVER(,BFSB,SHA256d Bitfury,no,[
+	case $host_os in
+		linux*) ;;
+		*) AC_MSG_ERROR([BFSB requires Linux]) ;;
+	esac
+	if test "x$ac_cv_header_linux_spi_spidev_h" != "xyes"; then
+		AC_MSG_ERROR([BFSB requires linux/spi/spidev.h])
+	fi
+])
 
 BFG_DRIVER(bigpic,Big Picture Mining USB,SHA256d Bitfury,auto,[
 	need_lowl_vcom=yes
