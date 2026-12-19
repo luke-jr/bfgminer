@@ -18,7 +18,10 @@
 #include <fcntl.h>
 #include <math.h>
 
-#ifdef HAVE_LINUX_I2C_DEV_USER_H
+#ifdef HAVE_I2C_SMBUS_H
+#include <linux/i2c-dev.h>
+#include <i2c/smbus.h>
+#elif defined(HAVE_LINUX_I2C_DEV_USER_H)
 #include <linux/i2c-dev-user.h>
 #else
 #include <linux/i2c-dev.h>
