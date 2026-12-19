@@ -1,9 +1,3 @@
-If you wish to donate to the author of scrypt support, Con Kolivas, for his past
-work (he no longer maintains this), please send your donations to:
-15qSxP1SQcUX3o4nhkfdbgyoWEFMomJ4rZ
-
----
-
 Scrypt mining for GPU is completely different to sha256 used for bitcoin
 mining. It has very different requirements to bitcoin mining and is a
 lot more complicated to get working well. Note that it is a ram dependent
