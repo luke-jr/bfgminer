@@ -1,0 +1,2 @@
+leak:hid_devinfo_scan
+leak:clitool.c

@@ -1,13 +1,173 @@
 name: CI
 
 on:
+  schedule:
+    - cron: '0 0 1 * *'
   push:
   pull_request:
 
 permissions:
   contents: read
 
+env:
+  ASAN_CFLAGS: -g -fsanitize=address
+  ASAN_OPTIONS: abort_on_error=1:print_stacktrace=1
+  UBSAN_CFLAGS: -fsanitize=undefined -fno-sanitize-recover=all
+  UBSAN_OPTIONS: print_stacktrace=1
+
 jobs:
+  full-build:
+    name: Full ${{ matrix.os }} ${{ matrix.compiler }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu:latest
+          - ubuntu:22.04
+          - debian:latest
+          - debian:stable
+          - debian:oldstable
+          - debian:oldoldstable
+          - almalinux:latest
+          - amazonlinux:latest
+          - fedora:latest
+          - oraclelinux:9
+          - alpine:latest
+          - archlinux:latest
+          - gentoo/stage3:musl-hardened
+          - gentoo/stage3:hardened
+          - freebsd
+          - freebsd:14.4
+          - freebsd:14.4:aarch64
+        compiler:
+          - gcc
+          - clang
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Checkout submodules
+        run: |
+          git config --global url.https://github.com/.insteadOf git://github.com/
+          git config --global url.https://git.ozlabs.org/.insteadOf git://git.ozlabs.org/
+          git submodule update --init --recursive
+
+      - name: Restore package cache
+        if: startsWith(matrix.os, 'gentoo/')
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/pkg-cache
+          key: never-exists
+          restore-keys: |
+            ${{ matrix.os }}/pkg-cache/${{ matrix.compiler }}/
+            ${{ matrix.os }}/pkg-cache/
+
+      - name: Build inside Docker
+        if: "!startsWith(matrix.os, 'freebsd')"
+        id: docker-build
+        run: |
+          docker_args=(
+            --rm
+            -e BFG_COMPILER="${{ matrix.compiler }}"
+            -e ASAN_CFLAGS
+            -e ASAN_OPTIONS
+            -e UBSAN_CFLAGS
+            -e UBSAN_OPTIONS
+            -v "${{ github.workspace }}:/workspace:ro"
+          )
+          if [[ "${{ matrix.os }}" == gentoo/* ]]; then
+            mkdir -p "$RUNNER_TEMP/pkg-cache" "$RUNNER_TEMP/output"
+            docker_args+=(
+              -v "$RUNNER_TEMP/pkg-cache:/var/cache/binpkgs"
+              -v "$RUNNER_TEMP/output:/output"
+            )
+          fi
+          docker run "${docker_args[@]}" \
+            "${{ matrix.os }}" \
+            /bin/sh -c 'mkdir -p /build && cp -a /workspace/. /build/ && cd /build && exec sh .github/ci/full-build-linux.sh "$BFG_COMPILER"'
+          if [[ -e "$RUNNER_TEMP/output/SAVE_CACHE" ]]; then
+            echo 'save_cache=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'save_cache=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save package cache
+        if: steps.docker-build.outputs.save_cache == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/pkg-cache
+          key: ${{ matrix.os }}/pkg-cache/${{ matrix.compiler }}/${{ github.sha }}
+
+      - name: Build inside FreeBSD VM
+        if: startsWith(matrix.os, 'freebsd')
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: ${{ contains(matrix.os, ':14.4') && '14.4' || '' }}
+          arch: ${{ endsWith(matrix.os, ':aarch64') && 'aarch64' || '' }}
+          prepare: |
+            packages="git autoconf automake libtool pkgconf curl jansson uthash gmake libevent libmicrohttpd hidapi yasm xxd"
+            if [ "${{ matrix.compiler }}" = gcc ]; then
+              packages="$packages gcc"
+            fi
+            pkg install -y $packages
+          run: |
+            export ASAN_CFLAGS='${{ env.ASAN_CFLAGS }}'
+            export ASAN_OPTIONS='${{ env.ASAN_OPTIONS }}'
+            export UBSAN_CFLAGS='${{ env.UBSAN_CFLAGS }}'
+            export UBSAN_OPTIONS='${{ env.UBSAN_OPTIONS }}'
+            if [ "${{ matrix.compiler }}" = gcc ]; then
+              ASAN_CFLAGS=
+              if [ "${{ matrix.os }}" = freebsd:14.4:aarch64 ]; then
+                UBSAN_CFLAGS=
+              fi
+            fi
+            git config --global --add safe.directory "${{ github.workspace }}"
+            cd "${{ github.workspace }}"
+            sh .github/ci/full-build.sh "${{ matrix.compiler }}"
+
+  full-build-macos:
+    name: Full macOS ${{ matrix.compiler }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler:
+          - gcc
+          - clang
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Checkout submodules
+        run: |
+          git config --global url.https://github.com/.insteadOf git://github.com/
+          git config --global url.https://git.ozlabs.org/.insteadOf git://git.ozlabs.org/
+          git submodule update --init --recursive
+
+      - name: Install dependencies
+        run: |
+          packages=(autoconf automake libtool pkgconf curl jansson uthash libusb libevent libmicrohttpd hidapi libgcrypt ncurses yasm)
+          if [[ "${{ matrix.compiler }}" == gcc ]]; then
+            packages+=(gcc)
+          fi
+          brew install "${packages[@]}"
+
+      - name: Build
+        run: |
+          brew_prefix=$(brew --prefix)
+          curl_prefix=$(brew --prefix curl)
+          ncurses_prefix=$(brew --prefix ncurses)
+          export PATH="$ncurses_prefix/bin:$PATH"
+          export PKG_CONFIG_PATH="$curl_prefix/lib/pkgconfig:$ncurses_prefix/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          export CPPFLAGS="-I$curl_prefix/include -I$ncurses_prefix/include -I$brew_prefix/include ${CPPFLAGS:-}"
+          export LDFLAGS="-L$curl_prefix/lib -L$ncurses_prefix/lib ${LDFLAGS:-}"
+          sh .github/ci/full-build.sh "${{ matrix.compiler }}"
+
   build:
     name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
@@ -19,16 +179,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Full GCC
-            cc: gcc
-            apt_packages: gcc libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
-            build_cflags: -Werror -Wno-error=address-of-packed-member -Wno-error=array-compare -Wno-error=format-overflow -Wno-error=format-truncation -Wno-error=maybe-uninitialized -Wno-error=stringop-truncation -Wno-error=tautological-compare
-            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-system-libbase58 --enable-tool
-          - name: Full LLVM
-            cc: clang
-            apt_packages: clang libhidapi-dev linux-libc-dev pkg-config libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
-            build_cflags: -Werror -Wno-error=constant-conversion -Wno-error=implicit-const-int-float-conversion -Wno-error=tautological-compare -Wno-error=tautological-overlap-compare -Wno-error=unused-but-set-variable
-            configure_args: --enable-other-drivers --enable-keccak --enable-scrypt --without-system-libbase58 --enable-tool
           - name: pkgconf
             cc: clang
             apt_packages: clang libhidapi-dev linux-libc-dev pkgconf libncurses-dev libudev-dev libusb-1.0-0-dev libevent-dev libmicrohttpd-dev libi2c-dev yasm libsensors-dev
@@ -288,9 +438,9 @@ jobs:
     steps:
       - name: Install dependencies
         run: |
-          packages=(git build-essential autoconf automake libtool curl unzip ca-certificates)
+          packages=(git build-essential autoconf automake libtool curl unzip ca-certificates xxd)
           if [[ -z "$CROSS_BINPKGS" ]]; then
-            packages+=(libcurl4-gnutls-dev libjansson-dev uthash-dev)
+            packages+=(libcurl4-gnutls-dev libjansson-dev uthash-dev libclang-rt-dev)
           fi
           read -r -a matrix_packages <<< "$APT_PACKAGES"
           packages+=("${matrix_packages[@]}")
@@ -327,16 +477,17 @@ jobs:
             target="${CROSS_BINPKGS%%+*}"
             MY_CC="${target}-gcc"
             CC_ARGS="-I/usr/${target}/usr/include"
+            export BFG_RUN_TESTS=0
+            export BFG_RUN_INSTALL=0
             export LDFLAGS="-L/usr/${target}/usr/lib -L/usr/${target}/usr/bin"
             export PKG_CONFIG_LIBDIR="/usr/${target}/usr/lib/pkgconfig:/usr/${target}/usr/share/pkgconfig"
             export PKG_CONFIG_SYSROOT_DIR="/usr/${target}"
           fi
           export CC="$(command -v "$MY_CC")${CC_ARGS:+ $CC_ARGS}"
           "$MY_CC" --version
-          ./autogen.sh
-          ./configure $GLOBAL_CONFIGURE_ARGS $CONFIGURE_ARGS
-          make -j32 CFLAGS="$GLOBAL_CFLAGS $BUILD_CFLAGS"
+          cflags="$GLOBAL_CFLAGS $BUILD_CFLAGS"
           if [[ -z "$CROSS_BINPKGS" ]]; then
-            make check VERBOSE=1
-            make install
+            cflags+=" $ASAN_CFLAGS $UBSAN_CFLAGS -fno-sanitize=function"
           fi
+          export BFG_CFLAGS="$cflags"
+          sh .github/ci/build.sh $GLOBAL_CONFIGURE_ARGS $CONFIGURE_ARGS
