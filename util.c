@@ -1751,7 +1751,13 @@ char *recv_line(struct pool *pool)
 			CURLcode rc;
 
 			memset(s, 0, RBUFSIZE);
-			rc = curl_easy_recv(pool->stratum_curl, s, RECVSIZE, &n);
+			mutex_lock(&pool->stratum_lock);
+			if (likely(pool->stratum_curl)) {
+				rc = curl_easy_recv(pool->stratum_curl, s, RECVSIZE, &n);
+			} else {
+				rc = CURLE_RECV_ERROR;
+			}
+			mutex_unlock(&pool->stratum_lock);
 			if (rc == CURLE_OK && !n)
 			{
 				applog(LOG_DEBUG, "Socket closed waiting in recv_line");
